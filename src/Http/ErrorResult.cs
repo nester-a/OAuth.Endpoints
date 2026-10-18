@@ -2,7 +2,7 @@ using OAuth.Endpoints.Types;
 
 namespace OAuth.Endpoints.Http;
 
-public class ErrorResult : OAuthResult
+internal class ErrorResult : OAuthResult
 {
     private readonly OAuthError error;
 

@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Authentication.BearerToken;
 
 namespace OAuth.Endpoints.Http;
 
-public class TokenResult : OAuthResult
+internal class TokenResult : OAuthResult
 {
     private readonly AccessTokenResponse response;
 

@@ -1,5 +1,4 @@
 ﻿using Microsoft.AspNetCore.Authorization;
-using OAuth.Endpoints.Abstraction;
 using OAuth.Endpoints.Http;
 using OAuth.Endpoints.Services;
 using OAuth.Endpoints.Types;
@@ -12,18 +11,9 @@ public static class OAuthEndpoints
         var oauth = builder.MapGroup("/oauth")
             .RequireAuthorization(new AuthorizeAttribute() { AuthenticationSchemes = "Basic" });
 
-        var binders = new Dictionary<string, IGrantTypeBinder<IGrantType>>()
+        oauth.MapPost("/token", async (TokenRequest request, BindersSet bindersSet, HandlersSet handlersSet) =>
         {
-            {"1", new DefaultGrantTypeBinder()},
-        };
-        var handlers = new Dictionary<string, IGrantTypeHandler>()
-        {
-            {"1", new DefaultGrantTypeHandler()},
-        };
-
-        oauth.MapPost("/token", async (TokenRequest request) =>
-        {
-            if (!binders.TryGetValue(request.GrantType, out var binder))
+            if (!bindersSet.TryGetBinder(request.GrantType, out var binder) || !handlersSet.TryGetHandler(request.GrantType, out var handler))
             {
                 return new ErrorResult(new OAuthError());
             }
@@ -32,7 +22,6 @@ public static class OAuthEndpoints
             {
                 return new ErrorResult(gt.Error);
             }
-            var handler = handlers[request.GrantType]!;
             return await handler.HandleAsync(gt);
         });
 
