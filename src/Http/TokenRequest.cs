@@ -1,9 +1,8 @@
 using System.Reflection;
-using System.Security.Claims;
 
 namespace OAuth.Endpoints.Http;
 
-public class TokenRequest : IBindableFromHttpContext<TokenRequest>
+public sealed class TokenRequest : IBindableFromHttpContext<TokenRequest>
 {
     public string GrantType { get; private set; } = string.Empty;
 
@@ -35,7 +34,7 @@ public class TokenRequest : IBindableFromHttpContext<TokenRequest>
             Scope = form["scope"].ToString(), 
             Code = form["code"].ToString(),
             RedirectUri = form["redirect_uri"].ToString(),
-            ClientId = context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? form["client_id"].ToString(),
+            ClientId = form["client_id"].ToString(),
         };
 
         return req;

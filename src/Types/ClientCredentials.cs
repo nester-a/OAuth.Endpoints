@@ -1,16 +1,21 @@
 using OAuth.Endpoints.Abstraction;
+using OAuth.Endpoints.Security;
 
 namespace OAuth.Endpoints.Types;
 
 internal class ClientCredentials : IGrantType
 {
-
-    internal ClientCredentials(string clientId, OAuthError? error = null)
+    public ClientCredentials(ClientIdentity clientIdentity, OAuthError? error = null)
     {
-        ClientId = clientId;
+        ClientIdentity = clientIdentity;
         Error = error;
     }
 
-    public string ClientId { get; }
-    public OAuthError? Error { get; }
+    internal ClientCredentials()
+    {
+        
+    }
+    
+    public required ClientIdentity ClientIdentity { get; internal set; }
+    public OAuthError? Error { get; internal set; }
 }
