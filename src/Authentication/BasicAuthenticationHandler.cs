@@ -1,0 +1,83 @@
+using System.Text;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
+using OAuth.Endpoints.Security;
+
+namespace OAuth.Endpoints.Authentication;
+
+public class BasicAuthenticationHandler : AuthenticationHandler<BasicSchemeOptions>
+{
+    public const string SchemeName = "Basic";
+    public const string Realm = "oauth";
+
+    private const string AuthenticationHeaderPrefix = "Basic ";
+    private readonly IMemoryCache memoryCache;
+    private readonly IClientPrincipalFactory principalFactory;
+
+    public BasicAuthenticationHandler(
+        IMemoryCache memoryCache,
+        IClientPrincipalFactory principalFactory,
+        IOptionsMonitor<BasicSchemeOptions> options,
+        ILoggerFactory logger,
+        UrlEncoder encoder)
+        : base(options, logger, encoder)
+    {
+        this.memoryCache = memoryCache;
+        this.principalFactory = principalFactory;
+    }
+
+    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        if (!Request.Headers.TryGetValue(HeaderNames.Authorization, out var headerValues))
+        {
+            return AuthenticateResult.NoResult();
+        }
+
+        var header = headerValues.ToString();
+        if (string.IsNullOrWhiteSpace(header) ||
+            !header.StartsWith(AuthenticationHeaderPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return AuthenticateResult.NoResult();
+        }
+
+        var encodedCredentials = header[AuthenticationHeaderPrefix.Length..].Trim();
+        if (encodedCredentials.Length == 0)
+        {
+            return BasicAuthenticationFails.CredentialsAreNotValid;
+        }
+
+        if (memoryCache.TryGetValue<ClientPrincipal>(encodedCredentials, out var principal))
+        {
+            return principal is not null ? AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name))
+                                                : BasicAuthenticationFails.ClientNotFound;
+        }
+
+        string credentials;
+        try
+        {
+            credentials = Encoding.UTF8.GetString(Convert.FromBase64String(encodedCredentials));
+        }
+        catch (FormatException)
+        {
+            return BasicAuthenticationFails.CredentialsAreNotValid;
+        }
+
+        var separatorIndex = credentials.IndexOf(':', StringComparison.Ordinal);
+        if (separatorIndex < 0)
+        {
+            return BasicAuthenticationFails.MissingSeparator;
+        }
+
+        var clientId = credentials[..separatorIndex];
+        var clientSecret = credentials[(separatorIndex + 1)..];
+
+        principal = await principalFactory.CreatePrincipal(clientId, clientSecret);
+        memoryCache.Set(encodedCredentials, principal, Options.PrincipalAbsoluteExpirationRelativeToNow ?? TimeSpan.Zero);
+
+        return principal is not null ? AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name))
+                                                : BasicAuthenticationFails.ClientNotFound;
+    }
+}
