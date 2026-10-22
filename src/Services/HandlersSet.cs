@@ -4,16 +4,16 @@ using OAuth.Endpoints.Common;
 
 namespace OAuth.Endpoints.Services;
 
-internal class HandlersSet
+public class HandlersSet
 {
     private readonly IKeyedServiceProvider provider;
 
-    internal HandlersSet(IKeyedServiceProvider provider)
+    public HandlersSet(IKeyedServiceProvider provider)
     {
         this.provider = provider;
     }
 
-    internal bool TryGetHandler(string key, [NotNullWhen(true)] out IGrantTypeHandler? handler)
+    public bool TryGetHandler(string key, [NotNullWhen(true)] out IGrantTypeHandler? handler)
     {
         handler = provider.GetKeyedService<IGrantTypeHandler>(KeyPrefixes.Handlers + key);
 

@@ -3,7 +3,7 @@ using OAuth.Endpoints.Security;
 
 namespace OAuth.Endpoints.Types;
 
-internal class ClientCredentials : IGrantType
+public class ClientCredentials : IGrantType
 {
     public ClientCredentials(ClientIdentity clientIdentity, OAuthError? error = null)
     {
@@ -11,11 +11,11 @@ internal class ClientCredentials : IGrantType
         Error = error;
     }
 
-    internal ClientCredentials()
+    public ClientCredentials()
     {
         
     }
     
-    public required ClientIdentity ClientIdentity { get; internal set; }
+    public required ClientIdentity ClientIdentity { get; set; }
     public OAuthError? Error { get; internal set; }
 }

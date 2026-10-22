@@ -4,11 +4,11 @@ using OAuth.Endpoints.Common;
 
 namespace OAuth.Endpoints.Services;
 
-internal class BindersSet
+public class BindersSet
 {
     private readonly IKeyedServiceProvider provider;
 
-    internal BindersSet(IKeyedServiceProvider provider)
+    public BindersSet(IKeyedServiceProvider provider)
     {
         this.provider = provider;
     }

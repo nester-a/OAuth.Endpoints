@@ -1,6 +1,6 @@
 namespace OAuth.Endpoints.Types;
 
-public static class OAuthErrors
+internal static class OAuthErrors
 {
     private const string errorUri = "https://www.rfc-editor.org/info/rfc6749/#section-5.2";
     public static readonly OAuthError InvalidRequest = new("invalid_request", 

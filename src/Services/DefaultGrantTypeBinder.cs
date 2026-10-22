@@ -5,7 +5,7 @@ using OAuth.Endpoints.Types;
 
 namespace OAuth.Endpoints.Services;
 
-internal class DefaultGrantTypeBinder : IGrantTypeBinder<ClientCredentials>
+public class DefaultGrantTypeBinder : IGrantTypeBinder<ClientCredentials>
 {
     public ClientCredentials Bind(TokenRequest request, ClientIdentity client)
     {

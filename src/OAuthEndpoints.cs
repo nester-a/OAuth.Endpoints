@@ -9,8 +9,7 @@ public static class OAuthEndpoints
 {
     public static IEndpointRouteBuilder MapOAuthEndpoints(this IEndpointRouteBuilder builder)
     {
-        var oauth = builder.MapGroup("/oauth")
-            .RequireAuthorization(new AuthorizeAttribute() { AuthenticationSchemes = "Basic" });
+        var oauth = builder.MapGroup("/oauth");
 
         oauth.MapPost("/token", async (TokenRequest request, ClientPrincipal client, BindersSet bindersSet, HandlersSet handlersSet) =>
         {
@@ -24,7 +23,7 @@ public static class OAuthEndpoints
                 return new ErrorResult(gt.Error);
             }
             return await handler.HandleAsync(gt);
-        });
+        }).RequireAuthorization(new AuthorizeAttribute() { AuthenticationSchemes = "Basic" });
 
         return builder;
     }
