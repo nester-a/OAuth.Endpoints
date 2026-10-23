@@ -8,19 +8,18 @@ using OAuth.Endpoints.Security;
 
 namespace OAuth.Endpoints.Authentication;
 
-public class BasicAuthenticationHandler : AuthenticationHandler<BasicSchemeOptions>
+public class OAuthBasicAuthenticationHandler : AuthenticationHandler<OAuthBasicSchemeOptions>
 {
-    public const string SchemeName = "Basic";
     public const string Realm = "oauth";
 
     private const string AuthenticationHeaderPrefix = "Basic ";
     private readonly IMemoryCache memoryCache;
     private readonly IClientPrincipalFactory principalFactory;
 
-    public BasicAuthenticationHandler(
+    public OAuthBasicAuthenticationHandler(
         IMemoryCache memoryCache,
         IClientPrincipalFactory principalFactory,
-        IOptionsMonitor<BasicSchemeOptions> options,
+        IOptionsMonitor<OAuthBasicSchemeOptions> options,
         ILoggerFactory logger,
         UrlEncoder encoder)
         : base(options, logger, encoder)
@@ -46,13 +45,13 @@ public class BasicAuthenticationHandler : AuthenticationHandler<BasicSchemeOptio
         var encodedCredentials = header[AuthenticationHeaderPrefix.Length..].Trim();
         if (encodedCredentials.Length == 0)
         {
-            return BasicAuthenticationFails.CredentialsAreNotValid;
+            return OAuthBasicAuthenticationFails.CredentialsAreNotValid;
         }
 
         if (memoryCache.TryGetValue<ClientPrincipal>(encodedCredentials, out var principal))
         {
             return principal is not null ? AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name))
-                                                : BasicAuthenticationFails.ClientNotFound;
+                                                : OAuthBasicAuthenticationFails.ClientNotFound;
         }
 
         string credentials;
@@ -62,13 +61,13 @@ public class BasicAuthenticationHandler : AuthenticationHandler<BasicSchemeOptio
         }
         catch (FormatException)
         {
-            return BasicAuthenticationFails.CredentialsAreNotValid;
+            return OAuthBasicAuthenticationFails.CredentialsAreNotValid;
         }
 
         var separatorIndex = credentials.IndexOf(':', StringComparison.Ordinal);
         if (separatorIndex < 0)
         {
-            return BasicAuthenticationFails.MissingSeparator;
+            return OAuthBasicAuthenticationFails.MissingSeparator;
         }
 
         var clientId = credentials[..separatorIndex];
@@ -78,6 +77,6 @@ public class BasicAuthenticationHandler : AuthenticationHandler<BasicSchemeOptio
         memoryCache.Set(encodedCredentials, principal, Options.PrincipalAbsoluteExpirationRelativeToNow ?? TimeSpan.Zero);
 
         return principal is not null ? AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name))
-                                                : BasicAuthenticationFails.ClientNotFound;
+                                                : OAuthBasicAuthenticationFails.ClientNotFound;
     }
 }

@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Authentication;
 
 namespace OAuth.Endpoints.Authentication;
 
-public class BasicSchemeOptions : AuthenticationSchemeOptions
+public class OAuthBasicSchemeOptions : AuthenticationSchemeOptions
 {
     public TimeSpan? PrincipalAbsoluteExpirationRelativeToNow { get; set; }
 }
