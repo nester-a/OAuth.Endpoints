@@ -5,9 +5,9 @@ using OAuth.Endpoints.Types;
 
 namespace OAuth.Endpoints.Services;
 
-public class DefaultGrantTypeHandler : IGrantTypeHandler, IGrantTypeHandler<ClientCredentials>
+public class DefaultGrantTypeHandler : ITokenRequestHandler, ITokenRequestHandler<ClientCredentialsRequest>
 {
-    public Task<OAuthResult> HandleAsync(ClientCredentials grantType)
+    public Task<OAuthResult> HandleAsync(ClientCredentialsRequest request)
     {
         OAuthResult res = new TokenResult(new AccessTokenResponse()
         {
@@ -19,5 +19,5 @@ public class DefaultGrantTypeHandler : IGrantTypeHandler, IGrantTypeHandler<Clie
         return Task.FromResult(res);
     }
 
-    public Task<OAuthResult> HandleAsync(IGrantType grantType) => HandleAsync((ClientCredentials)grantType);
+    public Task<OAuthResult> HandleAsync(TokenRequest request) => HandleAsync((ClientCredentialsRequest)request);
 }
