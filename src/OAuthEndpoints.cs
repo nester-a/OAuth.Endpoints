@@ -1,30 +1,63 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using OAuth.Endpoints.Authentication;
+using OAuth.Endpoints.Authorization;
 using OAuth.Endpoints.Http;
+using OAuth.Endpoints.Json;
 using OAuth.Endpoints.Security;
 using OAuth.Endpoints.Services;
 using OAuth.Endpoints.Types;
 
 namespace OAuth.Endpoints;
+
 public static class OAuthEndpoints
 {
     public static IEndpointRouteBuilder MapOAuthEndpoints(this IEndpointRouteBuilder builder)
     {
         var oauth = builder.MapGroup("/oauth");
 
-        oauth.MapPost("/token", async (TokenRequest request, ClientPrincipal client, BindersSet bindersSet, HandlersSet handlersSet) =>
+        oauth.MapPost("/token", async (TokenRequest request, ClientPrincipal client, HandlersSet handlersSet) =>
         {
-            if (!bindersSet.TryGetBinder(request.GrantType, out var binder) || !handlersSet.TryGetHandler(request.GrantType, out var handler))
+            if (!handlersSet.TryGetHandler(request.GrantType, out var handler))
             {
                 return new ErrorResult(OAuthErrors.UnsupportedGrantType);
             }
-            var gt = binder.Bind(request, client.ClientIdentity);
-            if (gt.Error is not null)
-            {
-                return new ErrorResult(gt.Error);
-            }
-            return await handler.HandleAsync(gt);
-        }).RequireAuthorization(new AuthorizeAttribute() { AuthenticationSchemes = "Basic" });
+            return await handler.HandleAsync(request).ConfigureAwait(false);
+        }).RequireAuthorization(new AuthorizeAttribute() { Policy = AllowGrantTypeRequirement.PolicyName });
 
         return builder;
+    }
+
+    public static IServiceCollection AddOAuthEndpointsSupport(this IServiceCollection services)
+    {
+        // сперва настраиваем аутентификацию
+        services.Configure<AuthenticationOptions>(o =>
+        {
+            o.AddScheme(OAuthBasicAuthentication.SchemeName, scheme =>
+            {
+                scheme.HandlerType = typeof(OAuthBasicAuthenticationHandler);
+            });
+        });
+        services.AddOptions<OAuthBasicSchemeOptions>(OAuthBasicAuthentication.SchemeName).Validate(o =>
+        {
+            o.Validate(OAuthBasicAuthentication.SchemeName);
+            return true;
+        });
+        services.AddTransient<OAuthBasicAuthenticationHandler>();
+
+        // потом авторизацию
+        services.AddSingleton<IAuthorizationHandler, AllowGrantTypeHandler>();
+        services.Configure<AuthorizationOptions>(o => o.AddPolicy(AllowGrantTypeRequirement.PolicyName, policy =>
+        {
+            policy.AddRequirements(new AllowGrantTypeRequirement());
+        }));
+
+        services.ConfigureHttpJsonOptions(options =>
+        {
+            options.SerializerOptions.TypeInfoResolverChain.Add(TokenRequestResolver.Instance);
+        });
+
+        TokenRequestResolver.Instance.AddDerivedGrantType<ClientCredentialsRequest>("client_credentials");
+        return services;
     }
 }

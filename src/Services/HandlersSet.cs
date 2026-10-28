@@ -13,9 +13,9 @@ public class HandlersSet
         this.provider = provider;
     }
 
-    public bool TryGetHandler(string key, [NotNullWhen(true)] out IGrantTypeHandler? handler)
+    internal bool TryGetHandler(string key, [NotNullWhen(true)] out ITokenRequestHandler? handler)
     {
-        handler = provider.GetKeyedService<IGrantTypeHandler>(KeyPrefixes.Handlers + key);
+        handler = provider.GetKeyedService<ITokenRequestHandler>(KeyPrefixes.Handlers + key);
 
         return handler is not null;
     }

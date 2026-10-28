@@ -73,7 +73,7 @@ public class OAuthBasicAuthenticationHandler : AuthenticationHandler<OAuthBasicS
         var clientId = credentials[..separatorIndex];
         var clientSecret = credentials[(separatorIndex + 1)..];
 
-        principal = await principalFactory.CreatePrincipal(clientId, clientSecret);
+        principal = await principalFactory.CreatePrincipal(clientId, clientSecret, Options.ClaimsIssuer).ConfigureAwait(false);
         memoryCache.Set(encodedCredentials, principal, Options.PrincipalAbsoluteExpirationRelativeToNow ?? TimeSpan.Zero);
 
         return principal is not null ? AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name))

@@ -11,7 +11,7 @@ namespace OAuth.Endpoints.Authorization
             {
                 return;
             }
-            var form = await http.Request.ReadFormAsync();
+            var form = await http.Request.ReadFormAsync().ConfigureAwait(false);
             if (!form.TryGetValue("grant_type", out var gt))
             {
                 // TODO: нужно тут, как-то выбросить нормальную ошибку
