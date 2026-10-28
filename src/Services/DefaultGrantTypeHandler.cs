@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Authentication.BearerToken;
 using OAuth.Endpoints.Abstraction;
 using OAuth.Endpoints.Http;
-using OAuth.Endpoints.Types;
 
 namespace OAuth.Endpoints.Services;
 
