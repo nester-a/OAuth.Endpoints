@@ -1,4 +1,4 @@
-namespace OAuth.Endpoints.Types;
+namespace OAuth.Endpoints.Http;
 
 public class OAuthError
 {

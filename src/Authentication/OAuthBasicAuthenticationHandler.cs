@@ -79,4 +79,9 @@ public class OAuthBasicAuthenticationHandler : AuthenticationHandler<OAuthBasicS
         return principal is not null ? AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name))
                                                 : OAuthBasicAuthenticationFails.ClientNotFound;
     }
+
+    protected override Task HandleForbiddenAsync(AuthenticationProperties properties)
+    {
+        return base.HandleForbiddenAsync(properties);
+    }
 }

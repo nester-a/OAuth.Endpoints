@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using OAuth.Endpoints.Http;
 using OAuth.Endpoints.Security;
 
 namespace OAuth.Endpoints.Authorization
@@ -14,8 +15,7 @@ namespace OAuth.Endpoints.Authorization
             var form = await http.Request.ReadFormAsync().ConfigureAwait(false);
             if (!form.TryGetValue("grant_type", out var gt))
             {
-                // TODO: нужно тут, как-то выбросить нормальную ошибку
-                context.Fail(new AuthorizationFailureReason(this, ""));
+                context.Fail(new OAuthFailureReason(OAuthErrors.InvalidRequest, this, OAuthErrors.InvalidRequest!.ErrorDescription));
                 return;
             }
             var grantType = gt.ToString();
@@ -24,8 +24,7 @@ namespace OAuth.Endpoints.Authorization
             if (client.AllowedGrantTypes?.Count > 0 && client.AllowedGrantTypes.Contains(grantType))
                 context.Succeed(requirement);
             else
-                // TODO: добавить ошибку
-                context.Fail();
+                context.Fail(new OAuthFailureReason(OAuthErrors.UnauthorizedClient, this, OAuthErrors.UnauthorizedClient!.ErrorDescription));
         }
     }
 }

@@ -1,4 +1,4 @@
-namespace OAuth.Endpoints.Types;
+namespace OAuth.Endpoints.Http;
 
 internal static class OAuthErrors
 {
@@ -9,5 +9,13 @@ internal static class OAuthErrors
     
     public static readonly OAuthError UnsupportedGrantType = new("unsupported_grant_type",
                         "The authorization grant type is not supported by the authorization server.",
+                        errorUri);
+    
+    public static readonly OAuthError InvalidClient = new("invalid_client",
+                        "Client authentication failed (e.g., unknown client, no client authentication included, or unsupported authentication method).",
+                        errorUri);
+
+    public static readonly OAuthError UnauthorizedClient = new("unauthorized_client",
+                        "The authenticated client is not authorized to use this authorization grant type.",
                         errorUri);
 }

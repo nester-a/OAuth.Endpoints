@@ -6,7 +6,6 @@ using OAuth.Endpoints.Http;
 using OAuth.Endpoints.Json;
 using OAuth.Endpoints.Security;
 using OAuth.Endpoints.Services;
-using OAuth.Endpoints.Types;
 
 namespace OAuth.Endpoints;
 
@@ -20,7 +19,7 @@ public static class OAuthEndpoints
         {
             if (!handlersSet.TryGetHandler(request.GrantType, out var handler))
             {
-                return new ErrorResult(OAuthErrors.UnsupportedGrantType);
+                return OAuthResultsFactory.CreteError(OAuthErrors.UnsupportedGrantType);
             }
             return await handler.HandleAsync(request).ConfigureAwait(false);
         }).RequireAuthorization(new AuthorizeAttribute() { Policy = AllowGrantTypeRequirement.PolicyName });
@@ -58,6 +57,8 @@ public static class OAuthEndpoints
         });
 
         TokenRequestResolver.Instance.AddDerivedGrantType<ClientCredentialsRequest>("client_credentials");
+
+        services.AddScoped<IClientAccessor, DefaultClientAccessor>();
         return services;
     }
 }

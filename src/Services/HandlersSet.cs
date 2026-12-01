@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using OAuth.Endpoints.Abstraction;
 using OAuth.Endpoints.Common;
 
 namespace OAuth.Endpoints.Services;
