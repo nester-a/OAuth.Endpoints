@@ -72,6 +72,9 @@ public static class OAuthEndpoints
         tokenRequestRegistry.Register<ClientCredentialsRequest>("client_credentials", ClientCredentialsRequest.Bind);
         services.AddSingleton(tokenRequestRegistry);
 
+        services.AddScoped<HandlersSet>();
+        services.AddTokenRequestHandler<DefaultTokenRequestHandler>("client_credentials");
+
         services.AddScoped<IClientAccessor, DefaultClientAccessor>();
         return services;
     }

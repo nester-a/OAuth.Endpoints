@@ -1,13 +1,14 @@
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.Extensions.DependencyInjection;
 using OAuth.Endpoints.Common;
 
 namespace OAuth.Endpoints.Services;
 
 public class HandlersSet
 {
-    private readonly IKeyedServiceProvider provider;
+    private readonly IServiceProvider provider;
 
-    public HandlersSet(IKeyedServiceProvider provider)
+    public HandlersSet(IServiceProvider provider)
     {
         this.provider = provider;
     }
