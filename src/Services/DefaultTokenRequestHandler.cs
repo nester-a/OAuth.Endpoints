@@ -20,13 +20,12 @@ public class DefaultTokenRequestHandler : ITokenRequestHandler, ITokenRequestHan
         
         if(clientAccessor.Client?.Identity is null)
         {
-            return new ErrorResult(OAuthErrors.InvalidClient);
+            return OAuthResultsFactory.CreteError(OAuthErrors.InvalidClient);
         }
 
         var token = await tokenFactory.CreateTokenAsync(clientAccessor.Client.Identity, cancellationToken);
-        OAuthResult res = new TokenResult(token);
 
-        return res;
+        return OAuthResultsFactory.CreateTokenResult(token);
     }
 
     public Task<OAuthResult> HandleAsync(TokenRequest request, CancellationToken cancellationToken = default) => HandleAsync((ClientCredentialsRequest)request, cancellationToken);
