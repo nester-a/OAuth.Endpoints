@@ -28,5 +28,10 @@ public class DefaultTokenRequestHandler : ITokenRequestHandler, ITokenRequestHan
         return OAuthResultsFactory.CreateTokenResult(token);
     }
 
-    public Task<OAuthResult> HandleAsync(TokenRequest request, CancellationToken cancellationToken = default) => HandleAsync((ClientCredentialsRequest)request, cancellationToken);
+    public Task<OAuthResult> HandleAsync(TokenRequest request, CancellationToken cancellationToken = default)
+    {
+        return request is ClientCredentialsRequest clientCredentials
+            ? HandleAsync(clientCredentials, cancellationToken)
+            : Task.FromResult(OAuthResultsFactory.CreteError(OAuthErrors.InvalidRequest));
+    }
 }
