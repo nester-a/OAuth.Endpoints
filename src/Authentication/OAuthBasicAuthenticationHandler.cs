@@ -48,10 +48,13 @@ public class OAuthBasicAuthenticationHandler : AuthenticationHandler<OAuthBasicS
             return OAuthBasicAuthenticationFails.CredentialsAreNotValid;
         }
 
-        if (memoryCache.TryGetValue<ClientPrincipal>(encodedCredentials, out var principal))
+        var cacheExpiration = Options.PrincipalAbsoluteExpirationRelativeToNow;
+        if (cacheExpiration is { } expiration && expiration > TimeSpan.Zero &&
+            memoryCache.TryGetValue<ClientPrincipal>(encodedCredentials, out var cachedPrincipal))
         {
-            return principal is not null ? AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name))
-                                                : OAuthBasicAuthenticationFails.ClientNotFound;
+            return cachedPrincipal is not null
+                ? AuthenticateResult.Success(new AuthenticationTicket(cachedPrincipal, Scheme.Name))
+                : OAuthBasicAuthenticationFails.ClientNotFound;
         }
 
         string credentials;
@@ -73,11 +76,15 @@ public class OAuthBasicAuthenticationHandler : AuthenticationHandler<OAuthBasicS
         var clientId = credentials[..separatorIndex];
         var clientSecret = credentials[(separatorIndex + 1)..];
 
-        principal = await principalFactory.CreatePrincipal(clientId, clientSecret, Options.ClaimsIssuer).ConfigureAwait(false);
-        memoryCache.Set(encodedCredentials, principal, Options.PrincipalAbsoluteExpirationRelativeToNow ?? TimeSpan.Zero);
+        var principal = await principalFactory.CreatePrincipal(clientId, clientSecret, Options.ClaimsIssuer).ConfigureAwait(false);
+        if (cacheExpiration is { } ttl && ttl > TimeSpan.Zero)
+        {
+            memoryCache.Set(encodedCredentials, principal, ttl);
+        }
 
-        return principal is not null ? AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name))
-                                                : OAuthBasicAuthenticationFails.ClientNotFound;
+        return principal is not null
+            ? AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name))
+            : OAuthBasicAuthenticationFails.ClientNotFound;
     }
 
     protected override Task HandleForbiddenAsync(AuthenticationProperties properties)
