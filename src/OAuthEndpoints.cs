@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authorization;
 using OAuth.Endpoints.Authentication;
 using OAuth.Endpoints.Authorization;
 using OAuth.Endpoints.Http;
-using OAuth.Endpoints.Json;
 using OAuth.Endpoints.Security;
 using OAuth.Endpoints.Services;
 
@@ -15,13 +14,31 @@ public static class OAuthEndpoints
     {
         var oauth = builder.MapGroup("/oauth");
 
-        oauth.MapPost("/token", async (TokenRequest request, ClientPrincipal client, HandlersSet handlersSet) =>
+        oauth.MapPost("/token", async (HttpContext httpContext, TokenRequestRegistry tokenRequests, HandlersSet handlersSet) =>
         {
-            if (!handlersSet.TryGetHandler(request.GrantType, out var handler))
+            if (!httpContext.Request.HasFormContentType)
+            {
+                return OAuthResultsFactory.CreteError(OAuthErrors.InvalidRequest);
+            }
+
+            var form = await httpContext.Request.ReadFormAsync(httpContext.RequestAborted).ConfigureAwait(false);
+            var grantType = form["grant_type"].ToString();
+            if (string.IsNullOrWhiteSpace(grantType))
+            {
+                return OAuthResultsFactory.CreteError(OAuthErrors.InvalidRequest);
+            }
+
+            if (!handlersSet.TryGetHandler(grantType, out var handler))
             {
                 return OAuthResultsFactory.CreteError(OAuthErrors.UnsupportedGrantType);
             }
-            return await handler.HandleAsync(request).ConfigureAwait(false);
+
+            if (!tokenRequests.TryCreate(grantType, form, out var request))
+            {
+                return OAuthResultsFactory.CreteError(OAuthErrors.InvalidRequest);
+            }
+
+            return await handler.HandleAsync(request, httpContext.RequestAborted).ConfigureAwait(false);
         }).RequireAuthorization(new AuthorizeAttribute() { Policy = AllowGrantTypeRequirement.PolicyName });
 
         return builder;
@@ -51,12 +68,9 @@ public static class OAuthEndpoints
             policy.AddRequirements(new AllowGrantTypeRequirement());
         }));
 
-        services.ConfigureHttpJsonOptions(options =>
-        {
-            options.SerializerOptions.TypeInfoResolverChain.Add(TokenRequestResolver.Instance);
-        });
-
-        TokenRequestResolver.Instance.AddDerivedGrantType<ClientCredentialsRequest>("client_credentials");
+        var tokenRequestRegistry = new TokenRequestRegistry();
+        tokenRequestRegistry.Register<ClientCredentialsRequest>("client_credentials", ClientCredentialsRequest.Bind);
+        services.AddSingleton(tokenRequestRegistry);
 
         services.AddScoped<IClientAccessor, DefaultClientAccessor>();
         return services;

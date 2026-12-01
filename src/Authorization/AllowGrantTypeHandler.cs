@@ -12,7 +12,13 @@ namespace OAuth.Endpoints.Authorization
             {
                 return;
             }
-            var form = await http.Request.ReadFormAsync().ConfigureAwait(false);
+            if (!http.Request.HasFormContentType)
+            {
+                context.Fail(new OAuthFailureReason(OAuthErrors.InvalidRequest, this, OAuthErrors.InvalidRequest!.ErrorDescription));
+                return;
+            }
+
+            var form = await http.Request.ReadFormAsync(http.RequestAborted).ConfigureAwait(false);
             if (!form.TryGetValue("grant_type", out var gt))
             {
                 context.Fail(new OAuthFailureReason(OAuthErrors.InvalidRequest, this, OAuthErrors.InvalidRequest!.ErrorDescription));
