@@ -47,27 +47,27 @@ public static class OAuthEndpoints
     public static IServiceCollection AddOAuthEndpointsSupport(this IServiceCollection services)
     {
         // сперва настраиваем аутентификацию
-        services.Configure<AuthenticationOptions>(o =>
-        {
-            o.AddScheme(OAuthBasicAuthentication.SchemeName, scheme =>
-            {
-                scheme.HandlerType = typeof(OAuthBasicAuthenticationHandler);
-            });
-        });
+        services.AddAuthentication(OAuthBasicAuthentication.SchemeName)
+            .AddScheme<OAuthBasicSchemeOptions, OAuthBasicAuthenticationHandler>(
+                OAuthBasicAuthentication.SchemeName,
+                _ => { });
+
         services.AddOptions<OAuthBasicSchemeOptions>(OAuthBasicAuthentication.SchemeName).Validate(o =>
         {
             o.Validate(OAuthBasicAuthentication.SchemeName);
             var expiration = o.PrincipalAbsoluteExpirationRelativeToNow;
             return expiration is null || expiration > TimeSpan.Zero;
         }, "PrincipalAbsoluteExpirationRelativeToNow must be greater than zero when configured.");
-        services.AddTransient<OAuthBasicAuthenticationHandler>();
 
         // потом авторизацию
-        services.AddSingleton<IAuthorizationHandler, AllowGrantTypeHandler>();
-        services.Configure<AuthorizationOptions>(o => o.AddPolicy(AllowGrantTypeRequirement.PolicyName, policy =>
+        services.AddAuthorization(options => options.AddPolicy(AllowGrantTypeRequirement.PolicyName, policy =>
         {
             policy.AddRequirements(new AllowGrantTypeRequirement());
         }));
+        services.AddSingleton<IAuthorizationHandler, AllowGrantTypeHandler>();
+
+        services.AddMemoryCache();
+        services.AddHttpContextAccessor();
 
         var tokenRequestRegistry = new TokenRequestRegistry();
         tokenRequestRegistry.Register<ClientCredentialsRequest>("client_credentials", ClientCredentialsRequest.Bind);
