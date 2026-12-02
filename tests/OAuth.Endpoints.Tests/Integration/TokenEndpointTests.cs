@@ -63,6 +63,31 @@ public sealed class TokenEndpointTests(WebApplicationFactory<Program> factory)
     }
 
     [Fact]
+    public async Task BasicCredentials_AreFormUrlDecoded()
+    {
+        using var decodingFactory = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IClientPrincipalFactory>();
+                services.AddSingleton<IClientPrincipalFactory, FormEncodedClientFactory>();
+            });
+        });
+        using var decodingClient = decodingFactory.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+        {
+            Content = new FormUrlEncodedContent(
+                new Dictionary<string, string> { ["grant_type"] = "client_credentials" }),
+        };
+        request.Headers.Authorization = BasicFromRaw("client+id:p%3Ass+word");
+
+        using var response = await decodingClient.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task MissingGrantType_ReturnsInvalidRequest()
     {
         using var response = await PostFormAsync(
@@ -170,10 +195,29 @@ public sealed class TokenEndpointTests(WebApplicationFactory<Program> factory)
         Assert.Contains("realm=\"oauth\"", challenge.Parameter);
     }
 
-    private static AuthenticationHeaderValue Basic(string clientId, string secret)
+    private static AuthenticationHeaderValue Basic(string clientId, string secret) =>
+        BasicFromRaw($"{clientId}:{secret}");
+
+    private static AuthenticationHeaderValue BasicFromRaw(string rawCredentials) =>
+        new("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes(rawCredentials)));
+
+    private sealed class FormEncodedClientFactory : IClientPrincipalFactory
     {
-        var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{clientId}:{secret}"));
-        return new AuthenticationHeaderValue("Basic", encoded);
+        public Task<ClientPrincipal?> CreatePrincipal(
+            string clientId,
+            string clientSecret,
+            string? issuer = null,
+            CancellationToken cancellationToken = default)
+        {
+            var principal = clientId == "client id" && clientSecret == "p:ss word"
+                ? new ClientPrincipal(
+                    new ClientIdentity(clientId),
+                    new HashSet<string>(StringComparer.Ordinal) { "client_credentials" },
+                    redirectUris: null)
+                : null;
+
+            return Task.FromResult(principal);
+        }
     }
 
     private sealed class ClientAllowedGrants(string grantType) : IClientPrincipalFactory

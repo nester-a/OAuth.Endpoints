@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
@@ -74,8 +75,9 @@ public class OAuthBasicAuthenticationHandler : AuthenticationHandler<OAuthBasicS
             return OAuthBasicAuthenticationFails.MissingSeparator;
         }
 
-        var clientId = credentials[..separatorIndex];
-        var clientSecret = credentials[(separatorIndex + 1)..];
+        // RFC 6749 Appendix B: client_id/client_secret are form-urlencoded before Base64.
+        var clientId = WebUtility.UrlDecode(credentials[..separatorIndex]) ?? string.Empty;
+        var clientSecret = WebUtility.UrlDecode(credentials[(separatorIndex + 1)..]) ?? string.Empty;
 
         var principal = await principalFactory.CreatePrincipal(clientId, clientSecret, Options.ClaimsIssuer).ConfigureAwait(false);
         if (cacheExpiration is { } ttl && ttl > TimeSpan.Zero)
