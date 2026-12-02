@@ -236,11 +236,131 @@ public sealed class TokenEndpointTests(WebApplicationFactory<Program> factory)
     }
 
     [Fact]
+    public async Task RefreshTokenGrant_ReturnsAccessToken()
+    {
+        var refreshToken = await GetRefreshTokenAsync();
+
+        using var response = await PostFormAsync(
+            ("client", "secret"),
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "refresh_token",
+                ["refresh_token"] = refreshToken,
+            });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = document.RootElement;
+        Assert.False(string.IsNullOrWhiteSpace(root.GetProperty("access_token").GetString()));
+        Assert.False(string.IsNullOrWhiteSpace(root.GetProperty("refresh_token").GetString()));
+    }
+
+    [Fact]
+    public async Task RefreshTokenGrant_ReusingToken_ReturnsInvalidGrant()
+    {
+        var refreshToken = await GetRefreshTokenAsync();
+
+        using var firstResponse = await PostFormAsync(
+            ("client", "secret"),
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "refresh_token",
+                ["refresh_token"] = refreshToken,
+            });
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+
+        using var secondResponse = await PostFormAsync(
+            ("client", "secret"),
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "refresh_token",
+                ["refresh_token"] = refreshToken,
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, secondResponse.StatusCode);
+        Assert.Equal("invalid_grant", await ReadErrorAsync(secondResponse));
+    }
+
+    [Fact]
+    public async Task RefreshTokenGrant_InvalidToken_ReturnsInvalidGrant()
+    {
+        using var response = await PostFormAsync(
+            ("client", "secret"),
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "refresh_token",
+                ["refresh_token"] = "not-a-token",
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_grant", await ReadErrorAsync(response));
+    }
+
+    [Fact]
+    public async Task RefreshTokenGrant_MissingToken_ReturnsInvalidRequest()
+    {
+        using var response = await PostFormAsync(
+            ("client", "secret"),
+            new Dictionary<string, string> { ["grant_type"] = "refresh_token" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_request", await ReadErrorAsync(response));
+    }
+
+    [Fact]
+    public async Task RefreshTokenGrant_NotAllowedForClient_ReturnsUnauthorizedClient()
+    {
+        using var limitedFactory = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IClientPrincipalFactory>();
+                services.AddSingleton<IClientPrincipalFactory>(
+                    new ClientAllowedGrants("client_credentials"));
+            });
+        });
+        using var limitedClient = limitedFactory.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["grant_type"] = "refresh_token",
+                ["refresh_token"] = "not-a-token",
+            }),
+        };
+        request.Headers.Authorization = Basic("client", "secret");
+
+        using var response = await limitedClient.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("unauthorized_client", await ReadErrorAsync(response));
+    }
+
+    [Fact]
     public async Task GetToken_ReturnsMethodNotAllowed()
     {
         using var response = await client.GetAsync("/oauth/token");
 
         Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+    }
+
+    private async Task<string> GetRefreshTokenAsync()
+    {
+        using var response = await PostFormAsync(
+            ("client", "secret"),
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "password",
+                ["username"] = "alice",
+                ["password"] = "password",
+            });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return document.RootElement.GetProperty("refresh_token").GetString()!;
     }
 
     private async Task<HttpResponseMessage> PostFormAsync(

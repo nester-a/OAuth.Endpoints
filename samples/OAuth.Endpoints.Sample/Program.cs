@@ -12,7 +12,10 @@ builder.Services.Configure<OAuthBasicSchemeOptions>(OAuthBasicAuthentication.Sch
     options.PrincipalAbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5);
 });
 builder.Services.AddSingleton<IClientPrincipalFactory, InMemoryClientPrincipalFactory>();
-builder.Services.AddSingleton<IAccessTokenFactory, JwtAccessTokenFactory>();
+builder.Services.AddSingleton<InMemoryRefreshTokenStore>();
+builder.Services.AddSingleton<IRefreshTokenGrantValidator>(
+    services => services.GetRequiredService<InMemoryRefreshTokenStore>());
+builder.Services.AddScoped<IAccessTokenFactory, JwtAccessTokenFactory>();
 builder.Services.AddSingleton<IPasswordGrantValidator, InMemoryPasswordGrantValidator>();
 
 var app = builder.Build();

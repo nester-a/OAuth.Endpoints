@@ -23,7 +23,7 @@ public sealed class InMemoryClientPrincipalFactory : IClientPrincipalFactory
         var identity = new ClientIdentity(clientId);
         var principal = new ClientPrincipal(
             identity,
-            new HashSet<string>(StringComparer.Ordinal) { "client_credentials", "password" },
+            new HashSet<string>(StringComparer.Ordinal) { "client_credentials", "password", "refresh_token" },
             null);
 
         return Task.FromResult<ClientPrincipal?>(principal);
