@@ -17,7 +17,7 @@
   dotnet run --project samples/OAuth.Endpoints.Sample --urls http://127.0.0.1:5199
   curl -i -u client:secret -d grant_type=client_credentials http://127.0.0.1:5199/oauth/token
   ```
-  Demo credentials are `client` / `secret`; a successful response contains `access_token`, `expires_in`, `token_type`.
+  Demo credentials are `client` / `secret`; the password grant uses `alice` / `password`. A successful response contains `access_token`, `expires_in`, `token_type`.
 - Tests are xUnit + `WebApplicationFactory` and cover the token flow, request registry, result factory, authorization handler, and options validation:
   - all: `dotnet test OAuth.Endpoints.sln`
   - focused: `dotnet test tests/OAuth.Endpoints.Tests --filter FullyQualifiedName~TokenEndpointTests`
@@ -31,13 +31,15 @@
 - Authorization policy `AllowGrantType` (`Authorization/AllowGrantTypeHandler.cs`): reads `grant_type` from the **request form**, checks that a handler exists (else `unsupported_grant_type`), then checks `ClientPrincipal.AllowedGrantTypes` (else `unauthorized_client`), and fails with `OAuthFailureReason`. It takes `HandlersSet`, so the handler is scoped.
 - `Authorization/OAuthAuthorizationMiddlewareResultHandler.cs` turns policy failures carrying `OAuthFailureReason` into OAuth JSON responses (`400`); other authorization results fall back to the framework handler.
 - Handler dispatch (`Services/HandlersSet.cs`): looks up a keyed `ITokenRequestHandler` via `IServiceProvider.GetKeyedService` under `KeyPrefixes.Handlers + grantType`. `AddOAuthEndpointsSupport()` registers `DefaultTokenRequestHandler` for `client_credentials`; other handlers can be added with `AddTokenRequestHandler<T>(grantType)`. A new grant type also needs its form binder registered in `TokenRequestRegistry`.
-- Token requests (`Http/TokenRequestRegistry.cs`): maps `grant_type` to an explicit binder `Func<IFormCollection, TokenRequest?>`. Each request type exposes a static `Bind(IFormCollection)` method (see `ClientCredentialsRequest.Bind`); `AddOAuthEndpointsSupport()` registers `client_credentials`. No reflection or JSON binding is used for token requests.
-- `AddOAuthEndpointsSupport()` registers the `OAuthBasic` scheme as the default, the authorization policy, `IMemoryCache`, `IHttpContextAccessor`, the token-request registry, `HandlersSet`, the default `client_credentials` handler, and `IClientAccessor`. The host still must register an `IClientPrincipalFactory` and an `IAccessTokenFactory`, and call `UseAuthentication()`/`UseAuthorization()`. The sample host shows the full wiring.
+- Token requests (`Http/TokenRequestRegistry.cs`): maps `grant_type` to an explicit binder `Func<IFormCollection, TokenRequest?>`. Each request type exposes a static `Bind(IFormCollection)` method (see `ClientCredentialsRequest.Bind`); `AddOAuthEndpointsSupport()` registers `client_credentials` and `password`. No reflection or JSON binding is used for token requests.
+- Password grant (`Http/PasswordRequest.cs`, `Services/PasswordTokenRequestHandler.cs`): requires a host-provided `IPasswordGrantValidator` (returns `ClaimsPrincipal?`); the sample accepts `alice` / `password`. The client still authenticates with Basic.
+- `AddOAuthEndpointsSupport()` registers the `OAuthBasic` scheme as the default, the authorization policy, `IMemoryCache`, `IHttpContextAccessor`, the token-request registry, `HandlersSet`, the default `client_credentials`/`password` handlers, and `IClientAccessor`. The host still must register an `IClientPrincipalFactory`, an `IAccessTokenFactory`, and (to use the password grant) an `IPasswordGrantValidator`, and call `UseAuthentication()`/`UseAuthorization()`. The sample host shows the full wiring.
 
 ## Gotchas
 
 - Auth/authz failures now produce OAuth JSON: challenge → `401 invalid_client` + `WWW-Authenticate`; policy failure → `400` via `OAuthAuthorizationMiddlewareResultHandler`; unknown grant → `unsupported_grant_type`; known but disallowed grant → `unauthorized_client`. All `OAuthResult` responses set `Cache-Control: no-store` and `Pragma: no-cache`.
 - Only `client_secret_basic` is supported. `client_secret_post` and public clients are not implemented; treat that as a deliberate limitation until added.
+- Password grant is legacy/deprecated in OAuth 2.1; it is implemented for compatibility/demo. It has no `scope` support, and `AddOAuthEndpointsSupport()` registers the handler unconditionally, so a host that exposes password grant must register `IPasswordGrantValidator`.
 - The token endpoint accepts only `application/x-www-form-urlencoded`. Grant types are bound by explicit `Bind(IFormCollection)` methods registered in `TokenRequestRegistry`; do not reintroduce JSON binding unless it is added as an explicit second mode.
 - `OAuthResult` serializes its `Data` dictionary directly as the response body and sets `Cache-Control: no-store`/`Pragma: no-cache`; there are no typed token/error DTOs. Extend responses through `OAuthResultsFactory`, not new result classes. (`[JsonExtensionData]` with the parameterized constructor breaks under .NET 10 STJ.)
 - `OAuthErrors` is internal, but `OAuthError` and `OAuthResultsFactory` are public. `ClientClaimTypes` constants are RFC 6749 URLs; grant-type sets on `ClientPrincipal` contain plain strings such as `"client_credentials"`.

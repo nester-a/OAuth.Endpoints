@@ -103,7 +103,7 @@ public sealed class TokenEndpointTests(WebApplicationFactory<Program> factory)
     {
         using var response = await PostFormAsync(
             ("client", "secret"),
-            new Dictionary<string, string> { ["grant_type"] = "password" });
+            new Dictionary<string, string> { ["grant_type"] = "implicit" });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("unsupported_grant_type", await ReadErrorAsync(response));
@@ -152,6 +152,87 @@ public sealed class TokenEndpointTests(WebApplicationFactory<Program> factory)
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("invalid_request", await ReadErrorAsync(response));
+    }
+
+    [Fact]
+    public async Task PasswordGrant_ReturnsAccessToken()
+    {
+        using var response = await PostFormAsync(
+            ("client", "secret"),
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "password",
+                ["username"] = "alice",
+                ["password"] = "password",
+            });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.False(string.IsNullOrWhiteSpace(
+            document.RootElement.GetProperty("access_token").GetString()));
+    }
+
+    [Fact]
+    public async Task PasswordGrant_InvalidPassword_ReturnsInvalidGrant()
+    {
+        using var response = await PostFormAsync(
+            ("client", "secret"),
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "password",
+                ["username"] = "alice",
+                ["password"] = "wrong",
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_grant", await ReadErrorAsync(response));
+    }
+
+    [Fact]
+    public async Task PasswordGrant_MissingUsername_ReturnsInvalidRequest()
+    {
+        using var response = await PostFormAsync(
+            ("client", "secret"),
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "password",
+                ["password"] = "password",
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_request", await ReadErrorAsync(response));
+    }
+
+    [Fact]
+    public async Task PasswordGrant_NotAllowedForClient_ReturnsUnauthorizedClient()
+    {
+        using var limitedFactory = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IClientPrincipalFactory>();
+                services.AddSingleton<IClientPrincipalFactory>(
+                    new ClientAllowedGrants("client_credentials"));
+            });
+        });
+        using var limitedClient = limitedFactory.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["grant_type"] = "password",
+                ["username"] = "alice",
+                ["password"] = "password",
+            }),
+        };
+        request.Headers.Authorization = Basic("client", "secret");
+
+        using var response = await limitedClient.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("unauthorized_client", await ReadErrorAsync(response));
     }
 
     [Fact]

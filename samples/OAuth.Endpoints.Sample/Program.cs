@@ -13,6 +13,7 @@ builder.Services.Configure<OAuthBasicSchemeOptions>(OAuthBasicAuthentication.Sch
 });
 builder.Services.AddSingleton<IClientPrincipalFactory, InMemoryClientPrincipalFactory>();
 builder.Services.AddSingleton<IAccessTokenFactory, JwtAccessTokenFactory>();
+builder.Services.AddSingleton<IPasswordGrantValidator, InMemoryPasswordGrantValidator>();
 
 var app = builder.Build();
 

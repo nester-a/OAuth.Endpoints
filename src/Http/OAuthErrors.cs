@@ -15,6 +15,10 @@ internal static class OAuthErrors
                         "Client authentication failed (e.g., unknown client, no client authentication included, or unsupported authentication method).",
                         errorUri);
 
+    public static readonly OAuthError InvalidGrant = new("invalid_grant",
+                        "The provided authorization grant (e.g., authorization code, resource owner credentials) or refresh token is invalid, expired, revoked, does not match the redirection URI used in the authorization request, or was issued to another client.",
+                        errorUri);
+
     public static readonly OAuthError UnauthorizedClient = new("unauthorized_client",
                         "The authenticated client is not authorized to use this authorization grant type.",
                         errorUri);
