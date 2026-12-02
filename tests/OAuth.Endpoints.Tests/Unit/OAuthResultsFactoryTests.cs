@@ -59,6 +59,22 @@ public sealed class OAuthResultsFactoryTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_SetsNoStoreHeaders()
+    {
+        var result = OAuthResultsFactory.CreteError(new OAuthError("invalid_request"));
+        var context = new DefaultHttpContext
+        {
+            RequestServices = new ServiceCollection().BuildServiceProvider(),
+        };
+        context.Response.Body = new MemoryStream();
+
+        await result.ExecuteAsync(context);
+
+        Assert.Equal("no-store", context.Response.Headers["Cache-Control"].ToString());
+        Assert.Equal("no-cache", context.Response.Headers["Pragma"].ToString());
+    }
+
+    [Fact]
     public async Task CreateError_WithExplicitStatusCode_UsesIt()
     {
         var result = OAuthResultsFactory.CreteError(

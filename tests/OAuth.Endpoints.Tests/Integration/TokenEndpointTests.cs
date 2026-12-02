@@ -24,6 +24,8 @@ public sealed class TokenEndpointTests(WebApplicationFactory<Program> factory)
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("no-store", response.Headers.GetValues("Cache-Control"));
+        Assert.Contains("no-cache", response.Headers.GetValues("Pragma"));
 
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var root = document.RootElement;
@@ -56,6 +58,8 @@ public sealed class TokenEndpointTests(WebApplicationFactory<Program> factory)
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal("invalid_client", await ReadErrorAsync(response));
         AssertChallenge(response);
+        Assert.Contains("no-store", response.Headers.GetValues("Cache-Control"));
+        Assert.Contains("no-cache", response.Headers.GetValues("Pragma"));
     }
 
     [Fact]

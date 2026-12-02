@@ -36,9 +36,9 @@
 
 ## Gotchas
 
-- Auth/authz failures now produce OAuth JSON: challenge → `401 invalid_client` + `WWW-Authenticate`; policy failure → `400` via `OAuthAuthorizationMiddlewareResultHandler`; unknown grant → `unsupported_grant_type`; known but disallowed grant → `unauthorized_client`. Still missing: token responses lack `Cache-Control: no-store`/`Pragma: no-cache` (P1.3), and Basic credentials are not form-urlencoded-decoded per RFC 6749 Appendix B (P1.4).
+- Auth/authz failures now produce OAuth JSON: challenge → `401 invalid_client` + `WWW-Authenticate`; policy failure → `400` via `OAuthAuthorizationMiddlewareResultHandler`; unknown grant → `unsupported_grant_type`; known but disallowed grant → `unauthorized_client`. All `OAuthResult` responses set `Cache-Control: no-store` and `Pragma: no-cache`. Still missing: Basic credentials are not form-urlencoded-decoded per RFC 6749 Appendix B (P1.4).
 - The token endpoint accepts only `application/x-www-form-urlencoded`. Grant types are bound by explicit `Bind(IFormCollection)` methods registered in `TokenRequestRegistry`; do not reintroduce JSON binding unless it is added as an explicit second mode.
-- `OAuthResult` serializes its `Data` dictionary directly as the response body; there are no typed token/error DTOs. Extend responses through `OAuthResultsFactory`, not new result classes. (`[JsonExtensionData]` with the parameterized constructor breaks under .NET 10 STJ.)
+- `OAuthResult` serializes its `Data` dictionary directly as the response body and sets `Cache-Control: no-store`/`Pragma: no-cache`; there are no typed token/error DTOs. Extend responses through `OAuthResultsFactory`, not new result classes. (`[JsonExtensionData]` with the parameterized constructor breaks under .NET 10 STJ.)
 - `OAuthErrors` is internal, but `OAuthError` and `OAuthResultsFactory` are public. `ClientClaimTypes` constants are RFC 6749 URLs; grant-type sets on `ClientPrincipal` contain plain strings such as `"client_credentials"`.
 - `IAccessTokenFactory` lives in `Services/ITokenFactory.cs` (file name does not match the type).
 - Comments in this codebase are sometimes Russian; match the surrounding style when editing.
