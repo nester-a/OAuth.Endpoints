@@ -58,6 +58,19 @@ public sealed class OAuthResultsFactoryTests
         Assert.Equal("https://example.test/error", body.RootElement.GetProperty("error_uri").GetString());
     }
 
+    [Fact]
+    public async Task CreateError_WithExplicitStatusCode_UsesIt()
+    {
+        var result = OAuthResultsFactory.CreteError(
+            new OAuthError("invalid_client"),
+            StatusCodes.Status401Unauthorized);
+
+        var (statusCode, body) = await ExecuteAsync(result);
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, statusCode);
+        Assert.Equal("invalid_client", body.RootElement.GetProperty("error").GetString());
+    }
+
     private static async Task<(int StatusCode, JsonDocument Body)> ExecuteAsync(OAuthResult result)
     {
         var context = new DefaultHttpContext

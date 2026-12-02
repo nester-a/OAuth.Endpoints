@@ -2,7 +2,11 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using OAuth.Endpoints.Security;
 
 namespace OAuth.Endpoints.Tests.Integration;
 
@@ -31,49 +35,80 @@ public sealed class TokenEndpointTests(WebApplicationFactory<Program> factory)
     }
 
     [Fact]
-    public async Task MissingAuthentication_ReturnsUnauthorized()
+    public async Task MissingAuthentication_ReturnsInvalidClientChallenge()
     {
         using var response = await PostFormAsync(
             credentials: null,
             new Dictionary<string, string> { ["grant_type"] = "client_credentials" });
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("invalid_client", await ReadErrorAsync(response));
+        AssertChallenge(response);
     }
 
     [Fact]
-    public async Task InvalidCredentials_ReturnsUnauthorized()
+    public async Task InvalidCredentials_ReturnsInvalidClientChallenge()
     {
         using var response = await PostFormAsync(
             ("client", "wrong"),
             new Dictionary<string, string> { ["grant_type"] = "client_credentials" });
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("invalid_client", await ReadErrorAsync(response));
+        AssertChallenge(response);
     }
 
     [Fact]
-    public async Task MissingGrantType_DoesNotIssueToken()
+    public async Task MissingGrantType_ReturnsInvalidRequest()
     {
         using var response = await PostFormAsync(
             ("client", "secret"),
             new Dictionary<string, string> { ["scope"] = "read" });
 
-        Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
-        Assert.DoesNotContain("access_token", await response.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_request", await ReadErrorAsync(response));
     }
 
     [Fact]
-    public async Task UnknownGrantType_DoesNotIssueToken()
+    public async Task UnknownGrantType_ReturnsUnsupportedGrantType()
     {
         using var response = await PostFormAsync(
             ("client", "secret"),
             new Dictionary<string, string> { ["grant_type"] = "password" });
 
-        Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
-        Assert.DoesNotContain("access_token", await response.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("unsupported_grant_type", await ReadErrorAsync(response));
     }
 
     [Fact]
-    public async Task JsonBody_DoesNotIssueToken()
+    public async Task KnownGrantTypeNotAllowedForClient_ReturnsUnauthorizedClient()
+    {
+        using var limitedFactory = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IClientPrincipalFactory>();
+                services.AddSingleton<IClientPrincipalFactory>(
+                    new ClientAllowedGrants("password"));
+            });
+        });
+        using var limitedClient = limitedFactory.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+        {
+            Content = new FormUrlEncodedContent(
+                new Dictionary<string, string> { ["grant_type"] = "client_credentials" }),
+        };
+        request.Headers.Authorization = Basic("client", "secret");
+
+        using var response = await limitedClient.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("unauthorized_client", await ReadErrorAsync(response));
+    }
+
+    [Fact]
+    public async Task JsonBody_ReturnsInvalidRequest()
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
         {
@@ -86,8 +121,8 @@ public sealed class TokenEndpointTests(WebApplicationFactory<Program> factory)
 
         using var response = await client.SendAsync(request);
 
-        Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
-        Assert.DoesNotContain("access_token", await response.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_request", await ReadErrorAsync(response));
     }
 
     [Fact]
@@ -115,9 +150,42 @@ public sealed class TokenEndpointTests(WebApplicationFactory<Program> factory)
         return await client.SendAsync(request);
     }
 
+    private static async Task<string?> ReadErrorAsync(HttpResponseMessage response)
+    {
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return document.RootElement.TryGetProperty("error", out var error)
+            ? error.GetString()
+            : null;
+    }
+
+    private static void AssertChallenge(HttpResponseMessage response)
+    {
+        var challenge = Assert.Single(response.Headers.WwwAuthenticate);
+        Assert.Equal("Basic", challenge.Scheme);
+        Assert.NotNull(challenge.Parameter);
+        Assert.Contains("realm=\"oauth\"", challenge.Parameter);
+    }
+
     private static AuthenticationHeaderValue Basic(string clientId, string secret)
     {
         var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{clientId}:{secret}"));
         return new AuthenticationHeaderValue("Basic", encoded);
+    }
+
+    private sealed class ClientAllowedGrants(string grantType) : IClientPrincipalFactory
+    {
+        public Task<ClientPrincipal?> CreatePrincipal(
+            string clientId,
+            string clientSecret,
+            string? issuer = null,
+            CancellationToken cancellationToken = default)
+        {
+            var principal = new ClientPrincipal(
+                new ClientIdentity(clientId),
+                new HashSet<string>(StringComparer.Ordinal) { grantType },
+                redirectUris: null);
+
+            return Task.FromResult<ClientPrincipal?>(principal);
+        }
     }
 }

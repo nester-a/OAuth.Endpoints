@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
+using OAuth.Endpoints.Http;
 using OAuth.Endpoints.Security;
 
 namespace OAuth.Endpoints.Authentication;
@@ -85,6 +86,13 @@ public class OAuthBasicAuthenticationHandler : AuthenticationHandler<OAuthBasicS
         return principal is not null
             ? AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name))
             : OAuthBasicAuthenticationFails.ClientNotFound;
+    }
+
+    protected override Task HandleChallengeAsync(AuthenticationProperties properties)
+    {
+        Response.Headers[HeaderNames.WWWAuthenticate] = $"Basic realm=\"{Realm}\"";
+        return OAuthResultsFactory.CreteError(OAuthErrors.InvalidClient, StatusCodes.Status401Unauthorized)
+            .ExecuteAsync(Context);
     }
 
     protected override Task HandleForbiddenAsync(AuthenticationProperties properties)

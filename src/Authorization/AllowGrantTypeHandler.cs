@@ -1,11 +1,19 @@
 using Microsoft.AspNetCore.Authorization;
 using OAuth.Endpoints.Http;
 using OAuth.Endpoints.Security;
+using OAuth.Endpoints.Services;
 
 namespace OAuth.Endpoints.Authorization
 {
     public class AllowGrantTypeHandler : AuthorizationHandler<AllowGrantTypeRequirement>
     {
+        private readonly HandlersSet handlers;
+
+        public AllowGrantTypeHandler(HandlersSet handlers)
+        {
+            this.handlers = handlers;
+        }
+
         protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, AllowGrantTypeRequirement requirement)
         {
             if(context.Resource is not HttpContext http || context.User is not ClientPrincipal client)
@@ -26,8 +34,13 @@ namespace OAuth.Endpoints.Authorization
             }
             var grantType = gt.ToString();
 
+            if (!handlers.TryGetHandler(grantType, out _))
+            {
+                context.Fail(new OAuthFailureReason(OAuthErrors.UnsupportedGrantType, this, OAuthErrors.UnsupportedGrantType!.ErrorDescription));
+                return;
+            }
 
-            if (client.AllowedGrantTypes?.Count > 0 && client.AllowedGrantTypes.Contains(grantType))
+            if (client.AllowedGrantTypes?.Contains(grantType) == true)
                 context.Succeed(requirement);
             else
                 context.Fail(new OAuthFailureReason(OAuthErrors.UnauthorizedClient, this, OAuthErrors.UnauthorizedClient!.ErrorDescription));

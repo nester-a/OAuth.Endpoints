@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Policy;
 using OAuth.Endpoints.Authentication;
 using OAuth.Endpoints.Authorization;
 using OAuth.Endpoints.Http;
@@ -64,7 +65,8 @@ public static class OAuthEndpoints
         {
             policy.AddRequirements(new AllowGrantTypeRequirement());
         }));
-        services.AddSingleton<IAuthorizationHandler, AllowGrantTypeHandler>();
+        services.AddScoped<IAuthorizationHandler, AllowGrantTypeHandler>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, OAuthAuthorizationMiddlewareResultHandler>();
 
         services.AddMemoryCache();
         services.AddHttpContextAccessor();

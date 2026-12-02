@@ -19,7 +19,7 @@ public static class OAuthResultsFactory
         return new OAuthResult(dict, StatusCodes.Status200OK);
     }
 
-    public static OAuthResult CreteError(OAuthError error)
+    public static OAuthResult CreteError(OAuthError error, int statusCode = StatusCodes.Status400BadRequest)
     {
         var dict = new Dictionary<string, object>(3)
         {
@@ -32,6 +32,6 @@ public static class OAuthResultsFactory
         if (!string.IsNullOrEmpty(error.ErrorUri))
             dict.Add("error_uri", error.ErrorUri);
 
-        return new OAuthResult(dict, StatusCodes.Status400BadRequest);
+        return new OAuthResult(dict, statusCode);
     }
 }
