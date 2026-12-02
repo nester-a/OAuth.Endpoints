@@ -2,7 +2,7 @@
 
 ## What this is
 
-- .NET 10 **library** for an OAuth 2.0 token endpoint, plus a runnable sample host in `samples/OAuth.Endpoints.Sample`. The library itself has no `Program.cs`; there are no tests, no CI, and no `global.json` (any .NET 10 SDK; validated with 10.0.404).
+- .NET 10 **library** for an OAuth 2.0 token endpoint, a runnable sample host in `samples/OAuth.Endpoints.Sample`, and xUnit tests in `tests/OAuth.Endpoints.Tests`. The library itself has no `Program.cs`; there is no CI and no `global.json` (any .NET 10 SDK; validated with 10.0.404).
 - Public entrypoints are in `src/OAuthEndpoints.cs`:
   - `AddOAuthEndpointsSupport()` — DI/authentication/authorization/token-request setup.
   - `MapOAuthEndpoints()` — maps `POST /oauth/token`.
@@ -18,7 +18,11 @@
   curl -i -u client:secret -d grant_type=client_credentials http://127.0.0.1:5199/oauth/token
   ```
   Demo credentials are `client` / `secret`; a successful response contains `access_token`, `expires_in`, `token_type`.
-- There is no test project; `dotnet test` verifies nothing. Use the sample or a scratch probe for behavior checks.
+- Tests are xUnit + `WebApplicationFactory` and cover the token flow, request registry, result factory, authorization handler, and options validation:
+  - all: `dotnet test OAuth.Endpoints.sln`
+  - focused: `dotnet test tests/OAuth.Endpoints.Tests --filter FullyQualifiedName~TokenEndpointTests`
+  - `Microsoft.AspNetCore.Mvc.Testing` must stay on 10.x for this `net10.0` project; 11.x targets `net11.0`.
+  - `samples/.../Program.cs` has `public partial class Program { }` so tests can use `WebApplicationFactory<Program>`.
 - Result creation lives in `OAuthResultsFactory.CreateTokenResult` / `OAuthResultsFactory.CreteError` (the `CreteError` typo is the real API). Do not reintroduce the old `TokenResult`/`ErrorResult` types.
 
 ## How the flow is wired
