@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using OAuth.Endpoints.Http;
+using OAuth.Endpoints.Security;
 
 namespace OAuth.Endpoints.Tests.Unit;
 
@@ -59,8 +60,88 @@ public sealed class OAuthResultsFactoryTests
     }
 
     [Fact]
-    public void Data_IsReadOnlyAndDefensivelyCopied()
+    public async Task CreateIntrospectionResult_Active_WritesMetadata()
     {
+        var result = OAuthResultsFactory.CreateIntrospectionResult(new TokenIntrospectionResult
+        {
+            Scope = "read write",
+            ClientId = "client",
+            Username = "alice",
+            TokenType = "Bearer",
+            Exp = 200,
+            Iat = 100,
+            Nbf = 90,
+            Sub = "alice",
+            Audience = ["https://api.example"],
+            Issuer = "https://issuer.example",
+            Jti = "token-id",
+        });
+
+        var (statusCode, body) = await ExecuteAsync(result);
+
+        Assert.Equal(StatusCodes.Status200OK, statusCode);
+        Assert.True(body.RootElement.GetProperty("active").GetBoolean());
+        Assert.Equal("read write", body.RootElement.GetProperty("scope").GetString());
+        Assert.Equal("client", body.RootElement.GetProperty("client_id").GetString());
+        Assert.Equal("alice", body.RootElement.GetProperty("username").GetString());
+        Assert.Equal("Bearer", body.RootElement.GetProperty("token_type").GetString());
+        Assert.Equal(200, body.RootElement.GetProperty("exp").GetInt64());
+        Assert.Equal(100, body.RootElement.GetProperty("iat").GetInt64());
+        Assert.Equal(90, body.RootElement.GetProperty("nbf").GetInt64());
+        Assert.Equal("alice", body.RootElement.GetProperty("sub").GetString());
+        Assert.Equal("https://api.example", body.RootElement.GetProperty("aud")[0].GetString());
+        Assert.Equal("https://issuer.example", body.RootElement.GetProperty("iss").GetString());
+        Assert.Equal("token-id", body.RootElement.GetProperty("jti").GetString());
+    }
+
+    [Fact]
+    public async Task CreateIntrospectionResult_Null_ReturnsInactive()
+    {
+        var result = OAuthResultsFactory.CreateIntrospectionResult(null);
+
+        var (statusCode, body) = await ExecuteAsync(result);
+
+        Assert.Equal(StatusCodes.Status200OK, statusCode);
+        Assert.False(body.RootElement.GetProperty("active").GetBoolean());
+        Assert.False(body.RootElement.TryGetProperty("client_id", out _));
+    }
+
+    [Fact]
+    public async Task CreateIntrospectionResult_Inactive_OmitsMetadata()
+    {
+        var result = OAuthResultsFactory.CreateIntrospectionResult(new TokenIntrospectionResult
+        {
+            Active = false,
+            ClientId = "client",
+            Sub = "alice",
+        });
+
+        var (_, body) = await ExecuteAsync(result);
+
+        Assert.False(body.RootElement.GetProperty("active").GetBoolean());
+        Assert.False(body.RootElement.TryGetProperty("client_id", out _));
+        Assert.False(body.RootElement.TryGetProperty("sub", out _));
+    }
+
+    [Fact]
+    public async Task CreateEmptyResult_SetsStatusAndHeaders()
+    {
+        var context = new DefaultHttpContext
+        {
+            RequestServices = new ServiceCollection().BuildServiceProvider(),
+        };
+        context.Response.Body = new MemoryStream();
+
+        await OAuthResultsFactory.CreateEmptyResult().ExecuteAsync(context);
+
+        Assert.Equal(StatusCodes.Status200OK, context.Response.StatusCode);
+        Assert.Equal("no-store", context.Response.Headers["Cache-Control"].ToString());
+        Assert.Equal("no-cache", context.Response.Headers["Pragma"].ToString());
+        Assert.Equal(0, context.Response.Body.Length);
+    }
+
+    [Fact]
+    public void Data_IsReadOnlyAndDefensivelyCopied()    {
         var source = new Dictionary<string, object> { ["error"] = "invalid_request" };
         var result = new OAuthResult(source, StatusCodes.Status400BadRequest);
 

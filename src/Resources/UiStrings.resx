@@ -81,4 +81,7 @@
   <data name="ErrorAccessDeniedDescription" xml:space="preserve">
     <value>The resource owner or authorization server denied the request.</value>
   </data>
+  <data name="ErrorUnsupportedTokenTypeDescription" xml:space="preserve">
+    <value>The authorization server does not support revocation of the presented token type.</value>
+  </data>
 </root>

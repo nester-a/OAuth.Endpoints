@@ -4,6 +4,16 @@ A small **.NET 10** library for building an OAuth 2.0 authorization server on AS
 
 The library handles client authentication, the interactive authorization endpoint, grant-type routing, form binding, OAuth error responses, and token response serialization. Your host provides client lookup, user validation, token creation, and refresh-token storage.
 
+Optional token introspection (RFC 7662) and revocation (RFC 7009) endpoints can be mapped explicitly:
+
+```csharp
+app.MapOAuthEndpoints()
+   .MapIntrospect()
+   .MapRevoke();
+```
+
+The host supplies `ITokenIntrospectionService` and `ITokenRevocationService` implementations.
+
 ## Supported grants
 
 | Grant | Request parameters | Host service required |
@@ -94,6 +104,51 @@ Authorization codes live for 60 seconds and are single-use. Reusing a code retur
 `invalid_grant`. The login page is stateless: it posts the credentials and the
 original OAuth parameters back to `/oauth/authorize` without cookies.
 
+### introspect
+
+Map the endpoint and register an `ITokenIntrospectionService`:
+
+```csharp
+app.MapOAuthEndpoints()
+   .MapIntrospect();
+```
+
+```bash
+curl -i -u client:secret \
+  -d token="$ACCESS_TOKEN" \
+  -d token_type_hint=access_token \
+  http://127.0.0.1:5199/oauth/introspect
+```
+
+Active tokens produce `200` with `active: true` and metadata such as `client_id`,
+`username`, `token_type`, `exp`, `iat`, `sub`, `aud`, `iss` and `jti`. Unknown,
+expired, revoked, and other-client tokens produce `200 {"active": false}`.
+
+### revoke
+
+Map the endpoint and register an `ITokenRevocationService`:
+
+```csharp
+app.MapOAuthEndpoints()
+   .MapRevoke();
+```
+
+```bash
+curl -i -u client:secret \
+  -d token="$REFRESH_TOKEN" \
+  -d token_type_hint=refresh_token \
+  http://127.0.0.1:5199/oauth/revoke
+```
+
+Revocation follows RFC 7009: successful and unknown-token requests return `200`
+with an empty body. An invalid `token_type_hint` returns `400
+unsupported_token_type`.
+
+Both endpoints require client authentication with `client_secret_basic` and are
+available only through the builder returned by `MapOAuthEndpoints()`. If the
+corresponding service is not registered, mapping them throws
+`InvalidOperationException` at startup.
+
 ## Host setup
 
 ```csharp
@@ -116,11 +171,17 @@ builder.Services.AddScoped<IAccessTokenFactory, MyAccessTokenFactory>();
 builder.Services.AddSingleton<IPasswordGrantValidator, MyPasswordGrantValidator>();
 builder.Services.AddSingleton<IRefreshTokenGrantValidator, MyRefreshTokenValidator>();
 
+// Optional: enables /oauth/introspect and /oauth/revoke.
+builder.Services.AddSingleton<ITokenIntrospectionService, MyTokenIntrospectionService>();
+builder.Services.AddSingleton<ITokenRevocationService, MyTokenRevocationService>();
+
 var app = builder.Build();
 
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapOAuthEndpoints();
+app.MapOAuthEndpoints()
+   .MapIntrospect()
+   .MapRevoke();
 
 app.Run();
 ```
@@ -128,7 +189,7 @@ app.Run();
 `AddOAuthEndpointsSupport()` registers:
 
 - the `OAuthBasic` authentication scheme as the default;
-- the `AllowGrantType` authorization policy;
+- the `AllowGrantType` and `RequireClient` authorization policies;
 - `IMemoryCache`, `IHttpContextAccessor`, and `TimeProvider`;
 - the token-request registry and keyed grant handlers, including `authorization_code`;
 - the default in-memory `IAuthorizationCodeService` and `ILoginPageRenderer`;
@@ -142,6 +203,8 @@ The host is still responsible for registering the factories and validators liste
 - **`IAccessTokenFactory`** — creates an `AccessTokenResponse` for a subject identity. If it returns a non-empty `RefreshToken`, the library includes it in the response.
 - **`IPasswordGrantValidator`** — validates resource-owner credentials and returns a `ClaimsPrincipal` (or `null`).
 - **`IRefreshTokenGrantValidator`** — validates a refresh token for a client id and returns the subject `ClaimsPrincipal` (or `null`). Issuance, storage, rotation, and revocation are host responsibilities.
+- **`ITokenIntrospectionService`** — returns `TokenIntrospectionResult` for an active token, or `null` when the token is unknown, expired, revoked, or belongs to another client. Required by `MapIntrospect()`.
+- **`ITokenRevocationService`** — revokes a token for the authenticated client. Return `false` when the server does not support revoking the requested token type (`unsupported_token_type`). Required by `MapRevoke()`.
 - **`IUserAuthenticator`** — validates the login form credentials used by `/oauth/authorize` and returns a `ClaimsPrincipal` (or `null`). Required only when authorization-code flow is used; if it is missing, `/oauth/authorize` returns `501`.
 - **`IAuthorizationCodeService`** — issues and redeems one-time authorization codes. The default `InMemoryAuthorizationCodeService` expires codes after 60 seconds and is single-instance only. Replace it for multi-node deployments:
 
@@ -212,6 +275,7 @@ client's `AllowedGrantTypes`.
 | Grant type has no registered handler | `400` | `unsupported_grant_type` |
 | Client is not allowed to use the grant | `400` | `unauthorized_client` |
 | Invalid password, refresh token, or authorization code | `400` | `invalid_grant` |
+| Unsupported revocation hint or token type | `400` | `unsupported_token_type` |
 
 `/oauth/authorize` also returns OAuth errors. If the client or redirect URI is
 invalid, it responds with `400` and does not redirect. For other errors it
@@ -255,11 +319,12 @@ The test project uses xUnit and `Microsoft.AspNetCore.Mvc.Testing`. Keep that pa
 - No `scope` handling and no consent screen.
 - No PKCE support.
 - Password grant is legacy/deprecated in OAuth 2.1; it is provided for compatibility and demos.
-- Refresh-token persistence, rotation, and revocation are not part of the library.
+- Token storage, introspection, and revocation are host responsibilities. The library provides the `/oauth/introspect` and `/oauth/revoke` endpoints but does not store or validate tokens itself.
+- Revoking a self-contained JWT access token does not make the JWT invalid for consumers that only verify its signature; resource servers must consult revocation/introspection state when that matters.
 - The default `IAuthorizationCodeService` is in-memory and single-instance. Use a distributed store for multi-node deployments.
 - Authorization codes expire after 60 seconds and are single-use.
 - The login page is a minimal built-in HTML form; replace `ILoginPageRenderer` to customize it.
-- The token and authorization endpoint paths and policy/scheme names are currently fixed (`/oauth/token`, `/oauth/authorize`, `AllowGrantType`, `OAuthBasic`).
+- Endpoint paths and policy/scheme names are fixed (`/oauth/token`, `/oauth/authorize`, `/oauth/introspect`, `/oauth/revoke`, `AllowGrantType`, `RequireClient`, `OAuthBasic`).
 
 ## Security notes
 
@@ -272,6 +337,7 @@ For a real deployment:
 - validate clients and users against real credentials;
 - register exact redirect URIs and keep them in sync with `ClientPrincipal.RedirectUris`;
 - decide refresh-token rotation/revocation policy in the host;
+- restrict access to `/oauth/introspect` and `/oauth/revoke` to trusted clients and rate-limit them;
 - consider adding rate limiting and brute-force protection to the login page;
 - avoid logging tokens, authorization codes, or client secrets.
 

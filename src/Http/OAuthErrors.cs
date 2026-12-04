@@ -5,6 +5,7 @@ namespace OAuth.Endpoints.Http;
 internal static class OAuthErrors
 {
     private const string errorUri = "https://www.rfc-editor.org/info/rfc6749/#section-5.2";
+    private const string revocationErrorUri = "https://www.rfc-editor.org/info/rfc7009/#section-2.2.1";
 
     public static OAuthError InvalidRequest => new(
         "invalid_request",
@@ -40,4 +41,9 @@ internal static class OAuthErrors
         "access_denied",
         UiStrings.ErrorAccessDeniedDescription,
         errorUri);
+
+    public static OAuthError UnsupportedTokenType => new(
+        "unsupported_token_type",
+        UiStrings.ErrorUnsupportedTokenTypeDescription,
+        revocationErrorUri);
 }

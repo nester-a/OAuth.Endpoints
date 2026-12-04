@@ -81,4 +81,7 @@
   <data name="ErrorAccessDeniedDescription" xml:space="preserve">
     <value>Владелец ресурса или сервер авторизации отклонил запрос.</value>
   </data>
+  <data name="ErrorUnsupportedTokenTypeDescription" xml:space="preserve">
+    <value>Сервер авторизации не поддерживает отзыв токенов указанного типа.</value>
+  </data>
 </root>

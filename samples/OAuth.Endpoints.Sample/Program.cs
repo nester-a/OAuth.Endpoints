@@ -19,6 +19,11 @@ builder.Services.AddSingleton<IClientPrincipalFactory>(
 builder.Services.AddSingleton<InMemoryRefreshTokenStore>();
 builder.Services.AddSingleton<IRefreshTokenGrantValidator>(
     services => services.GetRequiredService<InMemoryRefreshTokenStore>());
+builder.Services.AddSingleton<InMemoryTokenRegistry>();
+builder.Services.AddSingleton<ITokenIntrospectionService>(
+    services => services.GetRequiredService<InMemoryTokenRegistry>());
+builder.Services.AddSingleton<ITokenRevocationService>(
+    services => services.GetRequiredService<InMemoryTokenRegistry>());
 builder.Services.AddScoped<IAccessTokenFactory, JwtAccessTokenFactory>();
 builder.Services.AddSingleton<InMemoryPasswordGrantValidator>();
 builder.Services.AddSingleton<IPasswordGrantValidator>(
@@ -38,7 +43,9 @@ app.UseRequestLocalization(new RequestLocalizationOptions
 
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapOAuthEndpoints();
+app.MapOAuthEndpoints()
+    .MapIntrospect()
+    .MapRevoke();
 
 app.MapGet("/callback", (string? code, string? state, string? error) =>
 {

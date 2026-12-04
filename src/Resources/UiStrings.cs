@@ -54,6 +54,8 @@ internal static class UiStrings
 
     public static string ErrorAccessDeniedDescription => Get(nameof(ErrorAccessDeniedDescription));
 
+    public static string ErrorUnsupportedTokenTypeDescription => Get(nameof(ErrorUnsupportedTokenTypeDescription));
+
     public static string Format(string name, params object?[] args)
     {
         var format = Get(name);

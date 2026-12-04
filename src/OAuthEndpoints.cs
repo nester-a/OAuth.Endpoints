@@ -12,8 +12,10 @@ namespace OAuth.Endpoints;
 
 public static class OAuthEndpoints
 {
-    public static IEndpointRouteBuilder MapOAuthEndpoints(this IEndpointRouteBuilder builder)
+    public static OAuthEndpointRouteBuilder MapOAuthEndpoints(this IEndpointRouteBuilder builder)
     {
+        ArgumentNullException.ThrowIfNull(builder);
+
         var oauth = builder.MapGroup("/oauth");
 
         oauth.MapGet("/authorize", (Delegate)AuthorizationEndpoint.HandleGetAsync).AllowAnonymous();
@@ -46,7 +48,7 @@ public static class OAuthEndpoints
             return await handler.HandleAsync(request, httpContext.RequestAborted).ConfigureAwait(false);
         }).RequireAuthorization(new AuthorizeAttribute() { Policy = AllowGrantTypeRequirement.PolicyName });
 
-        return builder;
+        return new OAuthEndpointRouteBuilder(builder);
     }
 
     public static IServiceCollection AddOAuthEndpointsSupport(this IServiceCollection services)
@@ -64,11 +66,19 @@ public static class OAuthEndpoints
         }, "PrincipalAbsoluteExpirationRelativeToNow must be greater than zero when configured.");
 
         // потом авторизацию
-        services.AddAuthorization(options => options.AddPolicy(AllowGrantTypeRequirement.PolicyName, policy =>
+        services.AddAuthorization(options =>
         {
-            policy.AddRequirements(new AllowGrantTypeRequirement());
-        }));
+            options.AddPolicy(AllowGrantTypeRequirement.PolicyName, policy =>
+            {
+                policy.AddRequirements(new AllowGrantTypeRequirement());
+            });
+            options.AddPolicy(RequireClientRequirement.PolicyName, policy =>
+            {
+                policy.AddRequirements(new RequireClientRequirement());
+            });
+        });
         services.AddScoped<IAuthorizationHandler, AllowGrantTypeHandler>();
+        services.AddScoped<IAuthorizationHandler, RequireClientHandler>();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, OAuthAuthorizationMiddlewareResultHandler>();
 
         services.AddMemoryCache();
