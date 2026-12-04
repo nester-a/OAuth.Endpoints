@@ -9,14 +9,14 @@
 
   <PropertyGroup>
     <PackageId>OAuth.Endpoints</PackageId>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
     <Title>OAuth.Endpoints</Title>
-    <Description>OAuth 2.0 token endpoint building blocks for ASP.NET Core minimal APIs.</Description>
+    <Description>OAuth 2.0 authorization server building blocks for ASP.NET Core minimal APIs.</Description>
     <Authors>Aleksey N</Authors>
     <Copyright>Copyright (c) 2026 Aleksey N</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>oauth;oauth2;aspnetcore;authentication;token</PackageTags>
+    <PackageTags>oauth;oauth2;oauth2-server;aspnetcore;authentication;token</PackageTags>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
     <IsPackable>true</IsPackable>
     <IncludeSymbols>true</IncludeSymbols>

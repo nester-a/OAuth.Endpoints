@@ -3,7 +3,7 @@ using OAuth.Endpoints.Security;
 
 namespace OAuth.Endpoints.Sample;
 
-public sealed class InMemoryPasswordGrantValidator : IPasswordGrantValidator
+public sealed class InMemoryPasswordGrantValidator : IPasswordGrantValidator, IUserAuthenticator
 {
     public Task<ClaimsPrincipal?> ValidateAsync(
         string username,

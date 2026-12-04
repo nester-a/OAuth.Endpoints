@@ -11,18 +11,40 @@ builder.Services.Configure<OAuthBasicSchemeOptions>(OAuthBasicAuthentication.Sch
 {
     options.PrincipalAbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5);
 });
-builder.Services.AddSingleton<IClientPrincipalFactory, InMemoryClientPrincipalFactory>();
+builder.Services.AddSingleton<InMemoryClientPrincipalFactory>();
+builder.Services.AddSingleton<IClientPrincipalFactory>(
+    services => services.GetRequiredService<InMemoryClientPrincipalFactory>());
 builder.Services.AddSingleton<InMemoryRefreshTokenStore>();
 builder.Services.AddSingleton<IRefreshTokenGrantValidator>(
     services => services.GetRequiredService<InMemoryRefreshTokenStore>());
 builder.Services.AddScoped<IAccessTokenFactory, JwtAccessTokenFactory>();
-builder.Services.AddSingleton<IPasswordGrantValidator, InMemoryPasswordGrantValidator>();
+builder.Services.AddSingleton<InMemoryPasswordGrantValidator>();
+builder.Services.AddSingleton<IPasswordGrantValidator>(
+    services => services.GetRequiredService<InMemoryPasswordGrantValidator>());
+builder.Services.AddSingleton<IUserAuthenticator>(
+    services => services.GetRequiredService<InMemoryPasswordGrantValidator>());
 
 var app = builder.Build();
 
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapOAuthEndpoints();
+
+app.MapGet("/callback", (string? code, string? state, string? error) =>
+{
+    if (!string.IsNullOrEmpty(error))
+    {
+        return Results.Text($"Authorization error: {error}\nState: {state}");
+    }
+
+    return Results.Text(
+        $"Authorization code: {code}\n" +
+        $"State: {state}\n\n" +
+        "Exchange it with:\n" +
+        $"curl -u client:secret -d grant_type=authorization_code -d code={code} " +
+        "-d redirect_uri=http://127.0.0.1:5199/callback " +
+        "http://127.0.0.1:5199/oauth/token");
+});
 
 app.Run();
 

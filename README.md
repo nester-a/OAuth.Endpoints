@@ -1,8 +1,8 @@
 # OAuth.Endpoints
 
-A small **.NET 10** library for building an OAuth 2.0 token endpoint on ASP.NET Core minimal APIs.
+A small **.NET 10** library for building an OAuth 2.0 authorization server on ASP.NET Core minimal APIs.
 
-The library handles client authentication, grant-type routing, form binding, OAuth error responses, and token response serialization. Your host provides client lookup, user validation, token creation, and refresh-token storage.
+The library handles client authentication, the interactive authorization endpoint, grant-type routing, form binding, OAuth error responses, and token response serialization. Your host provides client lookup, user validation, token creation, and refresh-token storage.
 
 ## Supported grants
 
@@ -11,6 +11,7 @@ The library handles client authentication, grant-type routing, form binding, OAu
 | `client_credentials` | `grant_type=client_credentials` | `IClientPrincipalFactory`, `IAccessTokenFactory` |
 | `password` | `grant_type=password`, `username`, `password` | plus `IPasswordGrantValidator` |
 | `refresh_token` | `grant_type=refresh_token`, `refresh_token` | plus `IRefreshTokenGrantValidator` |
+| `authorization_code` | `grant_type=authorization_code`, `code`, `redirect_uri` | plus `IClientPrincipalFactory.FindByIdAsync`, `IUserAuthenticator`; optional `IAuthorizationCodeService`/`ILoginPageRenderer` overrides |
 
 Client authentication uses `client_secret_basic`:
 
@@ -36,7 +37,8 @@ dotnet run --project samples/OAuth.Endpoints.Sample --urls http://127.0.0.1:5199
 Demo credentials:
 
 - client: `client` / `secret`
-- password grant user: `alice` / `password`
+- user (`password` grant and authorization-code login): `alice` / `password`
+- registered redirect URI: `http://127.0.0.1:5199/callback`
 
 ### client_credentials
 
@@ -69,6 +71,29 @@ curl -i -u client:secret \
 
 The sample refresh tokens are one-time and bound to the client id. Reusing one returns `invalid_grant`.
 
+### authorization_code
+
+Open the authorization URL in a browser:
+
+```text
+http://127.0.0.1:5199/oauth/authorize?response_type=code&client_id=client&redirect_uri=http%3A%2F%2F127.0.0.1%3A5199%2Fcallback&state=demo
+```
+
+Sign in as `alice` / `password`. The sample redirects to `/callback`, which displays
+the one-time `code` and the echoed `state`. Exchange the code at the token endpoint:
+
+```bash
+curl -i -u client:secret \
+  -d grant_type=authorization_code \
+  -d code="$CODE" \
+  -d redirect_uri=http://127.0.0.1:5199/callback \
+  http://127.0.0.1:5199/oauth/token
+```
+
+Authorization codes live for 60 seconds and are single-use. Reusing a code returns
+`invalid_grant`. The login page is stateless: it posts the credentials and the
+original OAuth parameters back to `/oauth/authorize` without cookies.
+
 ## Host setup
 
 ```csharp
@@ -86,6 +111,7 @@ builder.Services.Configure<OAuthBasicSchemeOptions>(
     options => options.PrincipalAbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5));
 
 builder.Services.AddSingleton<IClientPrincipalFactory, MyClientPrincipalFactory>();
+builder.Services.AddSingleton<IUserAuthenticator, MyUserAuthenticator>();
 builder.Services.AddScoped<IAccessTokenFactory, MyAccessTokenFactory>();
 builder.Services.AddSingleton<IPasswordGrantValidator, MyPasswordGrantValidator>();
 builder.Services.AddSingleton<IRefreshTokenGrantValidator, MyRefreshTokenValidator>();
@@ -103,18 +129,35 @@ app.Run();
 
 - the `OAuthBasic` authentication scheme as the default;
 - the `AllowGrantType` authorization policy;
-- `IMemoryCache` and `IHttpContextAccessor`;
-- the token-request registry and keyed grant handlers;
+- `IMemoryCache`, `IHttpContextAccessor`, and `TimeProvider`;
+- the token-request registry and keyed grant handlers, including `authorization_code`;
+- the default in-memory `IAuthorizationCodeService` and `ILoginPageRenderer`;
 - `IClientAccessor`.
 
 The host is still responsible for registering the factories and validators listed above and for calling `UseAuthentication()` / `UseAuthorization()`. See [`samples/OAuth.Endpoints.Sample`](samples/OAuth.Endpoints.Sample) for a complete example.
 
 ### Host services
 
-- **`IClientPrincipalFactory`** — looks up a client by id/secret and returns a `ClientPrincipal`. Populate `AllowedGrantTypes` with the grants that client may use.
+- **`IClientPrincipalFactory`** — looks up a client by id/secret and returns a `ClientPrincipal`. Populate `AllowedGrantTypes` with the grants that client may use. For `authorization_code`, also implement `FindByIdAsync(clientId, ct)` and populate `RedirectUris`.
 - **`IAccessTokenFactory`** — creates an `AccessTokenResponse` for a subject identity. If it returns a non-empty `RefreshToken`, the library includes it in the response.
 - **`IPasswordGrantValidator`** — validates resource-owner credentials and returns a `ClaimsPrincipal` (or `null`).
 - **`IRefreshTokenGrantValidator`** — validates a refresh token for a client id and returns the subject `ClaimsPrincipal` (or `null`). Issuance, storage, rotation, and revocation are host responsibilities.
+- **`IUserAuthenticator`** — validates the login form credentials used by `/oauth/authorize` and returns a `ClaimsPrincipal` (or `null`). Required only when authorization-code flow is used; if it is missing, `/oauth/authorize` returns `501`.
+- **`IAuthorizationCodeService`** — issues and redeems one-time authorization codes. The default `InMemoryAuthorizationCodeService` expires codes after 60 seconds and is single-instance only. Replace it for multi-node deployments:
+
+```csharp
+builder.Services.Replace(
+    ServiceDescriptor.Singleton<IAuthorizationCodeService, MyAuthorizationCodeService>());
+```
+
+- **`ILoginPageRenderer`** — renders the login page. The default is a minimal unstyled HTML form; replace it to customize the UI or redirect to a host-owned page:
+
+```csharp
+builder.Services.Replace(
+    ServiceDescriptor.Singleton<ILoginPageRenderer, MyLoginPageRenderer>());
+```
+
+A custom `IAuthorizationCodeService` must enforce single use, expiry, and binding to `client_id` and `redirect_uri`; the default implementation already does.
 
 ## Adding a custom grant type
 
@@ -138,7 +181,17 @@ client's `AllowedGrantTypes`.
 | Missing `grant_type` or malformed request | `400` | `invalid_request` |
 | Grant type has no registered handler | `400` | `unsupported_grant_type` |
 | Client is not allowed to use the grant | `400` | `unauthorized_client` |
-| Invalid password or refresh token | `400` | `invalid_grant` |
+| Invalid password, refresh token, or authorization code | `400` | `invalid_grant` |
+
+`/oauth/authorize` also returns OAuth errors. If the client or redirect URI is
+invalid, it responds with `400` and does not redirect. For other errors it
+redirects to the validated `redirect_uri` with `error` and the original `state`:
+
+| Situation | `error` |
+|---|---|
+| `response_type` is not `code` | `unsupported_response_type` |
+| Client may not use `authorization_code` | `unauthorized_client` |
+| User pressed Cancel | `access_denied` |
 
 A `401` response also includes `WWW-Authenticate: Basic realm="oauth"`.
 
@@ -169,10 +222,14 @@ The test project uses xUnit and `Microsoft.AspNetCore.Mvc.Testing`. Keep that pa
 ## Current limitations
 
 - Only `client_secret_basic` is supported. `client_secret_post` and public clients are not implemented.
-- No `scope` handling.
+- No `scope` handling and no consent screen.
+- No PKCE support.
 - Password grant is legacy/deprecated in OAuth 2.1; it is provided for compatibility and demos.
 - Refresh-token persistence, rotation, and revocation are not part of the library.
-- The token endpoint path and policy/scheme names are currently fixed (`/oauth/token`, `AllowGrantType`, `OAuthBasic`).
+- The default `IAuthorizationCodeService` is in-memory and single-instance. Use a distributed store for multi-node deployments.
+- Authorization codes expire after 60 seconds and are single-use.
+- The login page is a minimal built-in HTML form; replace `ILoginPageRenderer` to customize it.
+- The token and authorization endpoint paths and policy/scheme names are currently fixed (`/oauth/token`, `/oauth/authorize`, `AllowGrantType`, `OAuthBasic`).
 
 ## Security notes
 
@@ -181,10 +238,12 @@ The sample host uses hard-coded demo credentials and a fixed signing key. Do not
 For a real deployment:
 
 - run behind HTTPS;
-- use a persistent, protected refresh-token store;
+- use a persistent, protected refresh-token store and a distributed authorization-code store;
 - validate clients and users against real credentials;
+- register exact redirect URIs and keep them in sync with `ClientPrincipal.RedirectUris`;
 - decide refresh-token rotation/revocation policy in the host;
-- avoid logging tokens or client secrets.
+- consider adding rate limiting and brute-force protection to the login page;
+- avoid logging tokens, authorization codes, or client secrets.
 
 ## License
 

@@ -1,0 +1,287 @@
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Primitives;
+using OAuth.Endpoints.Security;
+
+namespace OAuth.Endpoints.Http;
+
+internal static class AuthorizationEndpoint
+{
+    private const string AuthorizationCodeGrantType = "authorization_code";
+
+    internal static async Task<IResult> HandleGetAsync(HttpContext context)
+    {
+        var services = context.RequestServices;
+        var clientFactory = services.GetRequiredService<IClientPrincipalFactory>();
+        var authenticator = services.GetService<IUserAuthenticator>();
+        var renderer = services.GetRequiredService<ILoginPageRenderer>();
+
+        if (authenticator is null)
+        {
+            return NotConfigured();
+        }
+
+        var parameters = AuthorizationParameters.FromQuery(context.Request.Query);
+        var validation = await ValidateAsync(parameters, clientFactory, context.RequestAborted)
+            .ConfigureAwait(false);
+
+        return validation.Request is null
+            ? ErrorResult(validation)
+            : await renderer.RenderAsync(context, validation.Request, error: null).ConfigureAwait(false);
+    }
+
+    internal static async Task<IResult> HandlePostAsync(HttpContext context)
+    {
+        if (!context.Request.HasFormContentType)
+        {
+            return new HtmlResult(
+                "<h1>Invalid request</h1><p>The request must be application/x-www-form-urlencoded.</p>",
+                StatusCodes.Status400BadRequest);
+        }
+
+        var services = context.RequestServices;
+        var clientFactory = services.GetRequiredService<IClientPrincipalFactory>();
+        var authenticator = services.GetService<IUserAuthenticator>();
+        var renderer = services.GetRequiredService<ILoginPageRenderer>();
+        var authorizationCodes = services.GetRequiredService<IAuthorizationCodeService>();
+
+        if (authenticator is null)
+        {
+            return NotConfigured();
+        }
+
+        IFormCollection form;
+        try
+        {
+            form = await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false);
+        }
+        catch (InvalidDataException)
+        {
+            return new HtmlResult(
+                "<h1>Invalid request</h1><p>The form could not be read.</p>",
+                StatusCodes.Status400BadRequest);
+        }
+
+        var parameters = AuthorizationParameters.FromForm(form);
+        var validation = await ValidateAsync(parameters, clientFactory, context.RequestAborted)
+            .ConfigureAwait(false);
+
+        if (validation.Request is null)
+        {
+            return ErrorResult(validation);
+        }
+
+        if (form.ContainsKey("cancel"))
+        {
+            return RedirectError(
+                validation.Request.RedirectUri,
+                OAuthErrors.AccessDenied,
+                validation.Request.State);
+        }
+
+        var username = form["username"].ToString();
+        var password = form["password"].ToString();
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
+        {
+            return await renderer
+                .RenderAsync(context, validation.Request, "Username and password are required.")
+                .ConfigureAwait(false);
+        }
+
+        var principal = await authenticator
+            .ValidateAsync(username, password, context.RequestAborted)
+            .ConfigureAwait(false);
+
+        if (principal?.Identity is not ClaimsIdentity identity)
+        {
+            return await renderer
+                .RenderAsync(context, validation.Request, "Invalid username or password.")
+                .ConfigureAwait(false);
+        }
+
+        var code = await authorizationCodes
+            .IssueAsync(
+                new AuthorizationCodeContext(
+                    identity,
+                    validation.Request.ClientId,
+                    validation.Request.RedirectUri),
+                context.RequestAborted)
+            .ConfigureAwait(false);
+
+        return Redirect(validation.Request.RedirectUri, code, validation.Request.State);
+    }
+
+    private static async Task<ValidationResult> ValidateAsync(
+        AuthorizationParameters parameters,
+        IClientPrincipalFactory clientFactory,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(parameters.ClientId) ||
+            string.IsNullOrWhiteSpace(parameters.RedirectUri) ||
+            !IsValidRedirectUri(parameters.RedirectUri))
+        {
+            return ValidationResult.NoRedirect(OAuthErrors.InvalidRequest);
+        }
+
+        var client = await clientFactory
+            .FindByIdAsync(parameters.ClientId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (client is null || !IsRegisteredRedirectUri(client, parameters.RedirectUri))
+        {
+            return ValidationResult.NoRedirect(OAuthErrors.InvalidRequest);
+        }
+
+        if (!string.Equals(parameters.ResponseType, "code", StringComparison.Ordinal))
+        {
+            return ValidationResult.Redirect(
+                OAuthErrors.UnsupportedResponseType,
+                parameters.RedirectUri,
+                parameters.State);
+        }
+
+        if (client.AllowedGrantTypes?.Contains(AuthorizationCodeGrantType) != true)
+        {
+            return ValidationResult.Redirect(
+                OAuthErrors.UnauthorizedClient,
+                parameters.RedirectUri,
+                parameters.State);
+        }
+
+        return ValidationResult.Success(new AuthorizationRequest(
+            parameters.ClientId,
+            parameters.RedirectUri,
+            parameters.State));
+    }
+
+    private static bool IsValidRedirectUri(string redirectUri)
+    {
+        if (!Uri.TryCreate(redirectUri, UriKind.Absolute, out var uri))
+        {
+            return false;
+        }
+
+        return (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) &&
+               string.IsNullOrEmpty(uri.Fragment);
+    }
+
+    private static bool IsRegisteredRedirectUri(ClientPrincipal client, string redirectUri)
+    {
+        return client.RedirectUris?.Any(uri =>
+            string.Equals(uri.OriginalString, redirectUri, StringComparison.Ordinal)) == true;
+    }
+
+    private static IResult ErrorResult(ValidationResult validation)
+    {
+        if (validation.RedirectUri is not null)
+        {
+            return RedirectError(
+                validation.RedirectUri,
+                validation.Error ?? OAuthErrors.InvalidRequest,
+                validation.State);
+        }
+
+        var message = validation.Error?.ErrorDescription ?? "The authorization request is invalid.";
+        return new HtmlResult(
+            $"<h1>Invalid authorization request</h1><p>{HtmlEncoder.Default.Encode(message)}</p>",
+            StatusCodes.Status400BadRequest);
+    }
+
+    private static IResult Redirect(string redirectUri, string code, string? state)
+    {
+        var parameters = new Dictionary<string, string?>(2)
+        {
+            ["code"] = code,
+        };
+
+        if (!string.IsNullOrEmpty(state))
+        {
+            parameters["state"] = state;
+        }
+
+        return new OAuthRedirectResult(QueryHelpers.AddQueryString(redirectUri, parameters));
+    }
+
+    private static IResult RedirectError(string redirectUri, OAuthError error, string? state)
+    {
+        var parameters = new Dictionary<string, string?>(3)
+        {
+            ["error"] = error.Error,
+        };
+
+        if (!string.IsNullOrEmpty(error.ErrorDescription))
+        {
+            parameters["error_description"] = error.ErrorDescription;
+        }
+
+        if (!string.IsNullOrEmpty(state))
+        {
+            parameters["state"] = state;
+        }
+
+        return new OAuthRedirectResult(QueryHelpers.AddQueryString(redirectUri, parameters));
+    }
+
+    private static IResult NotConfigured()
+    {
+        return new HtmlResult(
+            "<h1>authorization_code is not configured</h1><p>Register IUserAuthenticator to enable it.</p>",
+            StatusCodes.Status501NotImplemented);
+    }
+
+    private sealed record AuthorizationParameters(
+        string? ClientId,
+        string? RedirectUri,
+        string? ResponseType,
+        string? State)
+    {
+        public static AuthorizationParameters FromQuery(IQueryCollection query)
+        {
+            return new AuthorizationParameters(
+                Value(query["client_id"]),
+                Value(query["redirect_uri"]),
+                Value(query["response_type"]),
+                Value(query["state"]));
+        }
+
+        public static AuthorizationParameters FromForm(IFormCollection form)
+        {
+            return new AuthorizationParameters(
+                Value(form["client_id"]),
+                Value(form["redirect_uri"]),
+                Value(form["response_type"]),
+                Value(form["state"]));
+        }
+
+        private static string? Value(StringValues values)
+        {
+            var value = values.ToString();
+            return value.Length == 0 ? null : value;
+        }
+    }
+
+    private sealed record ValidationResult(
+        AuthorizationRequest? Request,
+        OAuthError? Error,
+        string? RedirectUri,
+        string? State)
+    {
+        public static ValidationResult Success(AuthorizationRequest request)
+        {
+            return new ValidationResult(request, null, null, request.State);
+        }
+
+        public static ValidationResult NoRedirect(OAuthError error)
+        {
+            return new ValidationResult(null, error, null, null);
+        }
+
+        public static ValidationResult Redirect(OAuthError error, string redirectUri, string? state)
+        {
+            return new ValidationResult(null, error, redirectUri, state);
+        }
+    }
+}

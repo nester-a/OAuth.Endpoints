@@ -411,13 +411,25 @@ public sealed class TokenEndpointTests(WebApplicationFactory<Program> factory)
             CancellationToken cancellationToken = default)
         {
             var principal = clientId == "client id" && clientSecret == "p:ss word"
-                ? new ClientPrincipal(
-                    new ClientIdentity(clientId),
-                    new HashSet<string>(StringComparer.Ordinal) { "client_credentials" },
-                    redirectUris: null)
+                ? Create(clientId)
                 : null;
 
             return Task.FromResult(principal);
+        }
+
+        public Task<ClientPrincipal?> FindByIdAsync(
+            string clientId,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(clientId == "client id" ? Create(clientId) : null);
+        }
+
+        private static ClientPrincipal Create(string clientId)
+        {
+            return new ClientPrincipal(
+                new ClientIdentity(clientId),
+                new HashSet<string>(StringComparer.Ordinal) { "client_credentials" },
+                redirectUris: null);
         }
     }
 
@@ -429,12 +441,22 @@ public sealed class TokenEndpointTests(WebApplicationFactory<Program> factory)
             string? issuer = null,
             CancellationToken cancellationToken = default)
         {
-            var principal = new ClientPrincipal(
+            return Task.FromResult<ClientPrincipal?>(Create(clientId));
+        }
+
+        public Task<ClientPrincipal?> FindByIdAsync(
+            string clientId,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<ClientPrincipal?>(Create(clientId));
+        }
+
+        private ClientPrincipal Create(string clientId)
+        {
+            return new ClientPrincipal(
                 new ClientIdentity(clientId),
                 new HashSet<string>(StringComparer.Ordinal) { grantType },
                 redirectUris: null);
-
-            return Task.FromResult<ClientPrincipal?>(principal);
         }
     }
 }

@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using OAuth.Endpoints.Authentication;
 using OAuth.Endpoints.Authorization;
 using OAuth.Endpoints.Http;
@@ -14,6 +15,9 @@ public static class OAuthEndpoints
     public static IEndpointRouteBuilder MapOAuthEndpoints(this IEndpointRouteBuilder builder)
     {
         var oauth = builder.MapGroup("/oauth");
+
+        oauth.MapGet("/authorize", (Delegate)AuthorizationEndpoint.HandleGetAsync).AllowAnonymous();
+        oauth.MapPost("/authorize", (Delegate)AuthorizationEndpoint.HandlePostAsync).AllowAnonymous();
 
         oauth.MapPost("/token", async (HttpContext httpContext, TokenRequestRegistry tokenRequests, HandlersSet handlersSet) =>
         {
@@ -76,6 +80,12 @@ public static class OAuthEndpoints
             "password", PasswordRequest.Bind);
         services.AddTokenRequestGrant<RefreshTokenRequest, RefreshTokenRequestHandler>(
             "refresh_token", RefreshTokenRequest.Bind);
+        services.AddTokenRequestGrant<AuthorizationCodeRequest, AuthorizationCodeTokenRequestHandler>(
+            "authorization_code", AuthorizationCodeRequest.Bind);
+
+        services.TryAddSingleton<TimeProvider>(TimeProvider.System);
+        services.TryAddSingleton<IAuthorizationCodeService, InMemoryAuthorizationCodeService>();
+        services.TryAddSingleton<ILoginPageRenderer, DefaultLoginPageRenderer>();
 
         services.AddSingleton<TokenRequestRegistry>(provider =>
         {

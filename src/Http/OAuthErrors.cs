@@ -22,4 +22,12 @@ internal static class OAuthErrors
     public static readonly OAuthError UnauthorizedClient = new("unauthorized_client",
                         "The authenticated client is not authorized to use this authorization grant type.",
                         errorUri);
+
+    public static readonly OAuthError UnsupportedResponseType = new("unsupported_response_type",
+                        "The authorization server does not support obtaining an authorization code using this method.",
+                        errorUri);
+
+    public static readonly OAuthError AccessDenied = new("access_denied",
+                        "The resource owner or authorization server denied the request.",
+                        errorUri);
 }
