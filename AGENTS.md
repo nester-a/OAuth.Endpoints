@@ -23,6 +23,7 @@
   - focused: `dotnet test tests/OAuth.Endpoints.Tests --filter FullyQualifiedName~TokenEndpointTests`
   - `Microsoft.AspNetCore.Mvc.Testing` must stay on 10.x for this `net10.0` project; 11.x targets `net11.0`.
   - `samples/.../Program.cs` has `public partial class Program { }` so tests can use `WebApplicationFactory<Program>`.
+- Package: `dotnet pack src/OAuth.Endpoints.csproj -c Release -o <dir>` produces `OAuth.Endpoints.0.1.0.nupkg`/`.snupkg` with `README.md` and `LICENSE`; the package is MIT-licensed.
 - Result creation lives in `OAuthResultsFactory.CreateTokenResult` / `OAuthResultsFactory.CreteError` (the `CreteError` typo is the real API). Do not reintroduce the old `TokenResult`/`ErrorResult` types.
 
 ## How the flow is wired
