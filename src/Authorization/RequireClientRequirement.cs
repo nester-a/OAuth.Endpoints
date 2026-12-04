@@ -8,5 +8,8 @@ namespace OAuth.Endpoints.Authorization;
 /// </summary>
 public sealed class RequireClientRequirement : IAuthorizationRequirement
 {
+    /// <summary>
+    /// The name of the authorization policy that uses this requirement.
+    /// </summary>
     public const string PolicyName = "RequireClient";
 }

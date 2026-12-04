@@ -4,8 +4,12 @@ using OAuth.Endpoints.Resources;
 
 namespace OAuth.Endpoints.Http;
 
+/// <summary>
+/// Renders the default minimal HTML login page used by the authorization endpoint.
+/// </summary>
 public sealed class DefaultLoginPageRenderer : ILoginPageRenderer
 {
+    /// <inheritdoc />
     public Task<IResult> RenderAsync(
         HttpContext context,
         AuthorizationRequest request,

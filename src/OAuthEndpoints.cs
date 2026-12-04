@@ -10,8 +10,30 @@ using OAuth.Endpoints.Services;
 
 namespace OAuth.Endpoints;
 
+/// <summary>
+/// Extension methods for registering and mapping OAuth 2.0 endpoints.
+/// </summary>
 public static class OAuthEndpoints
 {
+    /// <summary>
+    /// Maps the core OAuth endpoints: <c>POST /oauth/token</c> and <c>GET</c>/<c>POST /oauth/authorize</c>.
+    /// </summary>
+    /// <param name="builder">The endpoint route builder to map the endpoints on.</param>
+    /// <returns>
+    /// An <see cref="OAuthEndpointRouteBuilder"/> that can be used to map optional endpoints
+    /// such as token introspection and revocation.
+    /// </returns>
+    /// <remarks>
+    /// The host must call <see cref="AddOAuthEndpointsSupport"/> and use
+    /// <c>UseAuthentication</c>/<c>UseAuthorization</c> before handling requests.
+    /// </remarks>
+    /// <example>
+    /// <code>
+    /// app.MapOAuthEndpoints()
+    ///    .MapIntrospect()
+    ///    .MapRevoke();
+    /// </code>
+    /// </example>
     public static OAuthEndpointRouteBuilder MapOAuthEndpoints(this IEndpointRouteBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
@@ -51,6 +73,18 @@ public static class OAuthEndpoints
         return new OAuthEndpointRouteBuilder(builder);
     }
 
+    /// <summary>
+    /// Registers the services required by the OAuth endpoints.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <returns>The same service collection instance.</returns>
+    /// <remarks>
+    /// Registers the <c>OAuthBasic</c> authentication scheme, the <c>AllowGrantType</c> and
+    /// <c>RequireClient</c> authorization policies, token-request handlers, and the default
+    /// authorization-code and login-page services. The host must still register
+    /// <see cref="IClientPrincipalFactory"/>, <see cref="IAccessTokenFactory"/>, and the
+    /// validators it exposes.
+    /// </remarks>
     public static IServiceCollection AddOAuthEndpointsSupport(this IServiceCollection services)
     {
         // сперва настраиваем аутентификацию

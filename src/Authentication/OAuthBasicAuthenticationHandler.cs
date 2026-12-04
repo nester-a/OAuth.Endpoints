@@ -11,14 +11,29 @@ using OAuth.Endpoints.Security;
 
 namespace OAuth.Endpoints.Authentication;
 
+/// <summary>
+/// Authenticates OAuth clients using the <c>client_secret_basic</c> method
+/// defined by RFC 6749 and caches successfully authenticated principals.
+/// </summary>
 public class OAuthBasicAuthenticationHandler : AuthenticationHandler<OAuthBasicSchemeOptions>
 {
+    /// <summary>
+    /// The realm reported in the <c>WWW-Authenticate</c> challenge.
+    /// </summary>
     public const string Realm = "oauth";
 
     private const string AuthenticationHeaderPrefix = "Basic ";
     private readonly IMemoryCache memoryCache;
     private readonly IClientPrincipalFactory principalFactory;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="OAuthBasicAuthenticationHandler"/> class.
+    /// </summary>
+    /// <param name="memoryCache">Cache used for authenticated client principals.</param>
+    /// <param name="principalFactory">Factory that validates client credentials.</param>
+    /// <param name="options">Monitor for the scheme options.</param>
+    /// <param name="logger">Logger factory.</param>
+    /// <param name="encoder">URL encoder.</param>
     public OAuthBasicAuthenticationHandler(
         IMemoryCache memoryCache,
         IClientPrincipalFactory principalFactory,
@@ -31,6 +46,7 @@ public class OAuthBasicAuthenticationHandler : AuthenticationHandler<OAuthBasicS
         this.principalFactory = principalFactory;
     }
 
+    /// <inheritdoc />
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (!Request.Headers.TryGetValue(HeaderNames.Authorization, out var headerValues))
@@ -101,6 +117,7 @@ public class OAuthBasicAuthenticationHandler : AuthenticationHandler<OAuthBasicS
         return Convert.ToHexString(hash);
     }
 
+    /// <inheritdoc />
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         Response.Headers[HeaderNames.WWWAuthenticate] = $"Basic realm=\"{Realm}\"";
@@ -108,6 +125,7 @@ public class OAuthBasicAuthenticationHandler : AuthenticationHandler<OAuthBasicS
             .ExecuteAsync(Context);
     }
 
+    /// <inheritdoc />
     protected override Task HandleForbiddenAsync(AuthenticationProperties properties)
     {
         return base.HandleForbiddenAsync(properties);

@@ -5,15 +5,23 @@ using OAuth.Endpoints.Services;
 
 namespace OAuth.Endpoints.Authorization
 {
+    /// <summary>
+    /// Evaluates <see cref="AllowGrantTypeRequirement"/> against the request form.
+    /// </summary>
     public class AllowGrantTypeHandler : AuthorizationHandler<AllowGrantTypeRequirement>
     {
         private readonly HandlersSet handlers;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="AllowGrantTypeHandler"/> class.
+        /// </summary>
+        /// <param name="handlers">Registry of grant-type handlers.</param>
         public AllowGrantTypeHandler(HandlersSet handlers)
         {
             this.handlers = handlers;
         }
 
+        /// <inheritdoc />
         protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, AllowGrantTypeRequirement requirement)
         {
             if(context.Resource is not HttpContext http || context.User is not ClientPrincipal client)

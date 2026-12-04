@@ -3,8 +3,16 @@ using OAuth.Endpoints.Security;
 
 namespace OAuth.Endpoints.Http;
 
+/// <summary>
+/// Creates standard OAuth response results.
+/// </summary>
 public static class OAuthResultsFactory
 {
+    /// <summary>
+    /// Creates a successful token response.
+    /// </summary>
+    /// <param name="tokenResponse">The token issued by the host.</param>
+    /// <returns>An <see cref="OAuthResult"/> with the token fields.</returns>
     public static OAuthResult CreateTokenResult(AccessTokenResponse tokenResponse)
     {
         var dict = new Dictionary<string, object>(4)
@@ -20,6 +28,17 @@ public static class OAuthResultsFactory
         return new OAuthResult(dict, StatusCodes.Status200OK);
     }
 
+    /// <summary>
+    /// Creates an RFC 7662 token introspection response.
+    /// </summary>
+    /// <param name="introspection">
+    /// The active token metadata, or <see langword="null"/> when the token is not active.
+    /// </param>
+    /// <returns>
+    /// A <c>200</c> result containing <c>active: true</c> and the available metadata,
+    /// or <c>active: false</c> when <paramref name="introspection"/> is <see langword="null"/>
+    /// or its <see cref="TokenIntrospectionResult.Active"/> property is <see langword="false"/>.
+    /// </returns>
     public static OAuthResult CreateIntrospectionResult(TokenIntrospectionResult? introspection)
     {
         if (introspection is null || !introspection.Active)
@@ -55,11 +74,25 @@ public static class OAuthResultsFactory
         return new OAuthResult(dict, StatusCodes.Status200OK);
     }
 
+    /// <summary>
+    /// Creates an empty response with the OAuth no-store cache headers.
+    /// </summary>
+    /// <param name="statusCode">The HTTP status code. The default is <c>200</c>.</param>
+    /// <returns>A result that writes no body.</returns>
     public static IResult CreateEmptyResult(int statusCode = StatusCodes.Status200OK)
     {
         return new OAuthEmptyResult(statusCode);
     }
 
+    /// <summary>
+    /// Creates an OAuth error response.
+    /// </summary>
+    /// <param name="error">The error to serialize.</param>
+    /// <param name="statusCode">The HTTP status code. The default is <c>400</c>.</param>
+    /// <returns>An <see cref="OAuthResult"/> with the error fields.</returns>
+    /// <remarks>
+    /// The method name retains its historical spelling (<c>CreteError</c>) for backward compatibility.
+    /// </remarks>
     public static OAuthResult CreteError(OAuthError error, int statusCode = StatusCodes.Status400BadRequest)
     {
         var dict = new Dictionary<string, object>(3)

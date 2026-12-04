@@ -6,6 +6,13 @@ using OAuth.Endpoints.Security;
 
 namespace OAuth.Endpoints.Services;
 
+/// <summary>
+/// Default in-memory, single-instance implementation of <see cref="IAuthorizationCodeService"/>.
+/// </summary>
+/// <remarks>
+/// Codes expire after 60 seconds and are consumed on first redemption. The store is not shared
+/// between processes; replace this service for multi-node deployments.
+/// </remarks>
 public sealed class InMemoryAuthorizationCodeService : IAuthorizationCodeService
 {
     private const int CleanupThreshold = 1024;
@@ -15,16 +22,26 @@ public sealed class InMemoryAuthorizationCodeService : IAuthorizationCodeService
     private readonly ConcurrentDictionary<string, Entry> codes = new(StringComparer.Ordinal);
     private readonly TimeProvider timeProvider;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="InMemoryAuthorizationCodeService"/> class
+    /// using <see cref="TimeProvider.System"/>.
+    /// </summary>
     public InMemoryAuthorizationCodeService()
         : this(TimeProvider.System)
     {
     }
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="InMemoryAuthorizationCodeService"/> class.
+    /// </summary>
+    /// <param name="timeProvider">The time provider used for code expiry.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="timeProvider"/> is <see langword="null"/>.</exception>
     public InMemoryAuthorizationCodeService(TimeProvider timeProvider)
     {
         this.timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     }
 
+    /// <inheritdoc />
     public Task<string> IssueAsync(
         AuthorizationCodeContext context,
         CancellationToken cancellationToken = default)
@@ -54,6 +71,7 @@ public sealed class InMemoryAuthorizationCodeService : IAuthorizationCodeService
         }
     }
 
+    /// <inheritdoc />
     public Task<ClaimsPrincipal?> RedeemAsync(
         string code,
         string clientId,

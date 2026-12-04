@@ -21,10 +21,13 @@ public sealed class OAuthEndpointRouteBuilder : IEndpointRouteBuilder
         this.inner = inner;
     }
 
+    /// <inheritdoc />
     public IServiceProvider ServiceProvider => inner.ServiceProvider;
 
+    /// <inheritdoc />
     public ICollection<EndpointDataSource> DataSources => inner.DataSources;
 
+    /// <inheritdoc />
     public IApplicationBuilder CreateApplicationBuilder() => inner.CreateApplicationBuilder();
 
     /// <summary>

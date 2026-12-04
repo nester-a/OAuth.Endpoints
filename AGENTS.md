@@ -12,6 +12,7 @@
 ## Build and verify
 
 - `dotnet build OAuth.Endpoints.sln` is the intended check.
+- Public types and members must have XML documentation in English. `GenerateDocumentationFile` is enabled, and `CS1591` is in `WarningsAsErrors`, so a missing comment fails the build. Do not add `1591` back to `NoWarn`; internal types (`OAuthErrors`, `UiStrings`, `HtmlResult`, `OAuthRedirectResult`, etc.) are not part of the documented API.
 - The library csproj uses `Microsoft.NET.Sdk.Web` but is a library; `<OutputType>Library</OutputType>` is set, so a normal build works without `Program.cs`.
 - Smoke-test the endpoint with the sample host:
   ```bash
