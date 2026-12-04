@@ -55,7 +55,6 @@ public static class OAuthEndpoints
 
         services.AddOptions<OAuthBasicSchemeOptions>(OAuthBasicAuthentication.SchemeName).Validate(o =>
         {
-            o.Validate(OAuthBasicAuthentication.SchemeName);
             var expiration = o.PrincipalAbsoluteExpirationRelativeToNow;
             return expiration is null || expiration > TimeSpan.Zero;
         }, "PrincipalAbsoluteExpirationRelativeToNow must be greater than zero when configured.");

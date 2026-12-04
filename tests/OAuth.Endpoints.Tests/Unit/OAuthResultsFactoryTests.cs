@@ -59,6 +59,19 @@ public sealed class OAuthResultsFactoryTests
     }
 
     [Fact]
+    public void Data_IsReadOnlyAndDefensivelyCopied()
+    {
+        var source = new Dictionary<string, object> { ["error"] = "invalid_request" };
+        var result = new OAuthResult(source, StatusCodes.Status400BadRequest);
+
+        source["error"] = "changed";
+
+        Assert.Equal("invalid_request", result.Data["error"]);
+        var mutable = Assert.IsAssignableFrom<IDictionary<string, object>>(result.Data);
+        Assert.Throws<NotSupportedException>(() => mutable["new"] = "value");
+    }
+
+    [Fact]
     public async Task ExecuteAsync_SetsNoStoreHeaders()
     {
         var result = OAuthResultsFactory.CreteError(new OAuthError("invalid_request"));

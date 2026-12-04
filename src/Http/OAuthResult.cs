@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
@@ -8,10 +9,10 @@ public class OAuthResult : IResult
 {
     private readonly int statusCode;
 
-    public Dictionary<string, object> Data { get; }
+    public IReadOnlyDictionary<string, object> Data { get; }
     public OAuthResult(Dictionary<string, object> data, int statusCode)
     {
-        Data = data;
+        Data = new ReadOnlyDictionary<string, object>(new Dictionary<string, object>(data));
         this.statusCode = statusCode;
     }
     public Task ExecuteAsync(HttpContext httpContext)

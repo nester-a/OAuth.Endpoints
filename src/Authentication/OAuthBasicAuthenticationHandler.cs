@@ -1,4 +1,5 @@
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
@@ -51,8 +52,12 @@ public class OAuthBasicAuthenticationHandler : AuthenticationHandler<OAuthBasicS
         }
 
         var cacheExpiration = Options.PrincipalAbsoluteExpirationRelativeToNow;
-        if (cacheExpiration is { } expiration && expiration > TimeSpan.Zero &&
-            memoryCache.TryGetValue<ClientPrincipal>(encodedCredentials, out var cachedPrincipal))
+        var cacheKey = cacheExpiration is { } expiration && expiration > TimeSpan.Zero
+            ? CreateCacheKey(encodedCredentials)
+            : null;
+
+        if (cacheKey is not null &&
+            memoryCache.TryGetValue<ClientPrincipal>(cacheKey, out var cachedPrincipal))
         {
             return cachedPrincipal is not null
                 ? AuthenticateResult.Success(new AuthenticationTicket(cachedPrincipal, Scheme.Name))
@@ -80,14 +85,20 @@ public class OAuthBasicAuthenticationHandler : AuthenticationHandler<OAuthBasicS
         var clientSecret = WebUtility.UrlDecode(credentials[(separatorIndex + 1)..]) ?? string.Empty;
 
         var principal = await principalFactory.CreatePrincipal(clientId, clientSecret, Options.ClaimsIssuer).ConfigureAwait(false);
-        if (cacheExpiration is { } ttl && ttl > TimeSpan.Zero)
+        if (cacheKey is not null && cacheExpiration is { } ttl)
         {
-            memoryCache.Set(encodedCredentials, principal, ttl);
+            memoryCache.Set(cacheKey, principal, ttl);
         }
 
         return principal is not null
             ? AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name))
             : OAuthBasicAuthenticationFails.ClientNotFound;
+    }
+
+    private static string CreateCacheKey(string encodedCredentials)
+    {
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(encodedCredentials));
+        return Convert.ToHexString(hash);
     }
 
     protected override Task HandleChallengeAsync(AuthenticationProperties properties)
