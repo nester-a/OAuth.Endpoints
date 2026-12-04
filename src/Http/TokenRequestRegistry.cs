@@ -8,8 +8,18 @@ public sealed class TokenRequestRegistry
 {
     private readonly ConcurrentDictionary<string, Func<IFormCollection, TokenRequest?>> binders = new(StringComparer.Ordinal);
 
+    public void Register(string grantType, Func<IFormCollection, TokenRequest?> binder)
+    {
+        RegisterCore(grantType, binder);
+    }
+
     public void Register<TRequest>(string grantType, Func<IFormCollection, TRequest?> binder)
         where TRequest : TokenRequest
+    {
+        RegisterCore(grantType, form => binder(form));
+    }
+
+    private void RegisterCore(string grantType, Func<IFormCollection, TokenRequest?> binder)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(grantType);
         ArgumentNullException.ThrowIfNull(binder);

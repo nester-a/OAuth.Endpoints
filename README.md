@@ -116,6 +116,20 @@ The host is still responsible for registering the factories and validators liste
 - **`IPasswordGrantValidator`** — validates resource-owner credentials and returns a `ClaimsPrincipal` (or `null`).
 - **`IRefreshTokenGrantValidator`** — validates a refresh token for a client id and returns the subject `ClaimsPrincipal` (or `null`). Issuance, storage, rotation, and revocation are host responsibilities.
 
+## Adding a custom grant type
+
+Register the request binder and handler together:
+
+```csharp
+builder.Services.AddTokenRequestGrant<MyTokenRequest, MyTokenRequestHandler>(
+    "my_grant",
+    MyTokenRequest.Bind);
+```
+
+`MyTokenRequest` must derive from `TokenRequest` and expose a static
+`Bind(IFormCollection)` returning `MyTokenRequest?`. Also add `"my_grant"` to the
+client's `AllowedGrantTypes`.
+
 ## OAuth error responses
 
 | Situation | Status | `error` |

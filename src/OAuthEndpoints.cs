@@ -70,16 +70,25 @@ public static class OAuthEndpoints
         services.AddMemoryCache();
         services.AddHttpContextAccessor();
 
-        var tokenRequestRegistry = new TokenRequestRegistry();
-        tokenRequestRegistry.Register<ClientCredentialsRequest>("client_credentials", ClientCredentialsRequest.Bind);
-        tokenRequestRegistry.Register<PasswordRequest>("password", PasswordRequest.Bind);
-        tokenRequestRegistry.Register<RefreshTokenRequest>("refresh_token", RefreshTokenRequest.Bind);
-        services.AddSingleton(tokenRequestRegistry);
+        services.AddTokenRequestGrant<ClientCredentialsRequest, DefaultTokenRequestHandler>(
+            "client_credentials", ClientCredentialsRequest.Bind);
+        services.AddTokenRequestGrant<PasswordRequest, PasswordTokenRequestHandler>(
+            "password", PasswordRequest.Bind);
+        services.AddTokenRequestGrant<RefreshTokenRequest, RefreshTokenRequestHandler>(
+            "refresh_token", RefreshTokenRequest.Bind);
+
+        services.AddSingleton<TokenRequestRegistry>(provider =>
+        {
+            var registry = new TokenRequestRegistry();
+            foreach (var registration in provider.GetServices<TokenRequestGrantRegistration>())
+            {
+                registry.Register(registration.GrantType, registration.Binder);
+            }
+
+            return registry;
+        });
 
         services.AddScoped<HandlersSet>();
-        services.AddTokenRequestHandler<DefaultTokenRequestHandler>("client_credentials");
-        services.AddTokenRequestHandler<PasswordTokenRequestHandler>("password");
-        services.AddTokenRequestHandler<RefreshTokenRequestHandler>("refresh_token");
 
         services.AddScoped<IClientAccessor, DefaultClientAccessor>();
         return services;
