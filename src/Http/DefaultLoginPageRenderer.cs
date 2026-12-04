@@ -1,5 +1,6 @@
-using System.Text.Encodings.Web;
+using System.Globalization;
 using Microsoft.AspNetCore.Http;
+using OAuth.Endpoints.Resources;
 
 namespace OAuth.Endpoints.Http;
 
@@ -18,10 +19,27 @@ public sealed class DefaultLoginPageRenderer : ILoginPageRenderer
         AuthorizationRequest request,
         string? error)
     {
-        var encoder = HtmlEncoder.Default;
+        var encoder = HtmlEncoding.Encoder;
+        var culture = CultureInfo.CurrentUICulture;
+        var lang = culture.TwoLetterISOLanguageName;
+        if (string.IsNullOrEmpty(lang) || string.Equals(lang, "iv", StringComparison.Ordinal))
+        {
+            lang = "en";
+        }
+
+        var direction = culture.TextInfo.IsRightToLeft ? "rtl" : "ltr";
         var action = encoder.Encode((context.Request.PathBase + context.Request.Path).ToString());
         var clientId = encoder.Encode(request.ClientId);
         var redirectUri = encoder.Encode(request.RedirectUri);
+        var title = encoder.Encode(UiStrings.LoginTitle);
+        var heading = encoder.Encode(UiStrings.LoginHeading);
+        var username = encoder.Encode(UiStrings.LoginUsername);
+        var password = encoder.Encode(UiStrings.LoginPassword);
+        var signIn = encoder.Encode(UiStrings.LoginSignIn);
+        var cancel = encoder.Encode(UiStrings.LoginCancel);
+        var continueTo = UiStrings.Format(
+            nameof(UiStrings.LoginContinueTo),
+            $"<strong>{clientId}</strong>");
         var errorHtml = string.IsNullOrEmpty(error)
             ? string.Empty
             : $"<p class=\"error\">{encoder.Encode(error)}</p>";
@@ -31,11 +49,11 @@ public sealed class DefaultLoginPageRenderer : ILoginPageRenderer
 
         return $$"""
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{lang}}" dir="{{direction}}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Sign in</title>
+<title>{{title}}</title>
 <style>
   body { font-family: system-ui, sans-serif; max-width: 24rem; margin: 4rem auto; padding: 0 1rem; }
   h1 { font-size: 1.5rem; }
@@ -48,20 +66,20 @@ public sealed class DefaultLoginPageRenderer : ILoginPageRenderer
 </style>
 </head>
 <body>
-<h1>Sign in</h1>
-<p class="hint">Continue to <strong>{{clientId}}</strong>.</p>
+<h1>{{heading}}</h1>
+<p class="hint">{{continueTo}}</p>
 {{errorHtml}}
 <form method="post" action="{{action}}">
   <input type="hidden" name="response_type" value="code" />
   <input type="hidden" name="client_id" value="{{clientId}}" />
   <input type="hidden" name="redirect_uri" value="{{redirectUri}}" />
   {{stateInput}}
-  <label for="username">Username</label>
+  <label for="username">{{username}}</label>
   <input id="username" name="username" type="text" autocomplete="username" required autofocus />
-  <label for="password">Password</label>
+  <label for="password">{{password}}</label>
   <input id="password" name="password" type="password" autocomplete="current-password" required />
-  <button type="submit">Sign in</button>
-  <button type="submit" name="cancel" value="1" formnovalidate class="secondary">Cancel</button>
+  <button type="submit">{{signIn}}</button>
+  <button type="submit" name="cancel" value="1" formnovalidate class="secondary">{{cancel}}</button>
 </form>
 </body>
 </html>

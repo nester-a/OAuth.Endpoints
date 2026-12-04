@@ -34,6 +34,21 @@ public sealed class AuthorizationEndpointTests(WebApplicationFactory<Program> fa
     }
 
     [Fact]
+    public async Task Get_WithRussianAcceptLanguage_RendersRussianLoginForm()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, AuthorizeUrl());
+        request.Headers.AcceptLanguage.Add(new StringWithQualityHeaderValue("ru"));
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("lang=\"ru\"", html);
+        Assert.Contains("Имя пользователя", html);
+        Assert.Contains("Войти", html);
+    }
+
+    [Fact]
     public async Task Get_UnknownClient_ReturnsBadRequestWithoutRedirect()
     {
         using var response = await client.GetAsync(AuthorizeUrl(clientId: "unknown"));

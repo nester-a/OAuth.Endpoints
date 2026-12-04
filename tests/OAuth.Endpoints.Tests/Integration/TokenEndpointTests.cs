@@ -363,6 +363,31 @@ public sealed class TokenEndpointTests(WebApplicationFactory<Program> factory)
         return document.RootElement.GetProperty("refresh_token").GetString()!;
     }
 
+    [Fact]
+    public async Task InvalidGrant_ErrorDescription_IsLocalized()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+        {
+            Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["grant_type"] = "password",
+                ["username"] = "alice",
+                ["password"] = "wrong",
+            }),
+        };
+        request.Headers.Authorization = Basic("client", "secret");
+        request.Headers.AcceptLanguage.Add(new StringWithQualityHeaderValue("ru"));
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("invalid_grant", document.RootElement.GetProperty("error").GetString());
+        Assert.Contains(
+            "Предоставленный grant",
+            document.RootElement.GetProperty("error_description").GetString());
+    }
+
     private async Task<HttpResponseMessage> PostFormAsync(
         (string ClientId, string Secret)? credentials,
         IReadOnlyDictionary<string, string> formValues)

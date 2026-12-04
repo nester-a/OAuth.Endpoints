@@ -159,6 +159,36 @@ builder.Services.Replace(
 
 A custom `IAuthorizationCodeService` must enforce single use, expiry, and binding to `client_id` and `redirect_uri`; the default implementation already does.
 
+## Localization
+
+The login page and HTML error pages use embedded resources:
+
+- `src/Resources/UiStrings.resx` — neutral English;
+- `src/Resources/UiStrings.ru.resx` — Russian.
+
+OAuth `error` codes are stable and never translated. `error_description` follows
+`CultureInfo.CurrentUICulture`, so it is localized in both token responses and
+authorization redirects.
+
+The library reads the current UI culture; the host configures request localization:
+
+```csharp
+using System.Globalization;
+using Microsoft.AspNetCore.Localization;
+
+var supportedCultures = new[] { new CultureInfo("en"), new CultureInfo("ru") };
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture("en"),
+    SupportedCultures = supportedCultures,
+    SupportedUICultures = supportedCultures,
+});
+```
+
+This enables `Accept-Language`, the `culture`/`ui-culture` query parameters, and
+the culture cookie. The library does not add its own middleware. To add another
+language, add `UiStrings.<culture>.resx` next to the existing resource files.
+
 ## Adding a custom grant type
 
 Register the request binder and handler together:

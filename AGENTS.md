@@ -17,13 +17,13 @@
   dotnet run --project samples/OAuth.Endpoints.Sample --urls http://127.0.0.1:5199
   curl -i -u client:secret -d grant_type=client_credentials http://127.0.0.1:5199/oauth/token
   ```
-  Demo credentials are `client` / `secret`; the user (password grant and authorization-code login) is `alice` / `password`, and the registered redirect URI is `http://127.0.0.1:5199/callback`. A successful token response contains `access_token`, `expires_in`, `token_type`.
-- Tests are xUnit + `WebApplicationFactory` and cover the token flow, authorization-code flow, login page, request registry, result factory, authorization handler, and options validation:
+  Demo credentials are `client` / `secret`; the user (password grant and authorization-code login) is `alice` / `password`, and the registered redirect URI is `http://127.0.0.1:5199/callback`. A successful token response contains `access_token`, `expires_in`, `token_type`. The sample uses `UseRequestLocalization`; `Accept-Language: ru` (or `?culture=ru`) switches the login page and error descriptions to Russian.
+- Tests are xUnit + `WebApplicationFactory` and cover the token flow, authorization-code flow, login page, localization, request registry, result factory, authorization handler, and options validation:
   - all: `dotnet test OAuth.Endpoints.sln`
   - focused: `dotnet test tests/OAuth.Endpoints.Tests --filter FullyQualifiedName~TokenEndpointTests`
   - `Microsoft.AspNetCore.Mvc.Testing` must stay on 10.x for this `net10.0` project; 11.x targets `net11.0`.
   - `samples/.../Program.cs` has `public partial class Program { }` so tests can use `WebApplicationFactory<Program>`.
-- Package: `dotnet pack src/OAuth.Endpoints.csproj -c Release -o <dir>` produces `OAuth.Endpoints.0.4.0.nupkg`/`.snupkg` with `README.md` and `LICENSE`; the package is MIT-licensed.
+- Package: `dotnet pack src/OAuth.Endpoints.csproj -c Release -o <dir>` produces `OAuth.Endpoints.0.5.0.nupkg`/`.snupkg` with `README.md` and `LICENSE`; the package is MIT-licensed.
 - Result creation lives in `OAuthResultsFactory.CreateTokenResult` / `OAuthResultsFactory.CreteError` (the `CreteError` typo is the real API). Do not reintroduce the old `TokenResult`/`ErrorResult` types.
 
 ## How the flow is wired
@@ -37,6 +37,7 @@
 - Password grant (`Http/PasswordRequest.cs`, `Services/PasswordTokenRequestHandler.cs`): requires a host-provided `IPasswordGrantValidator` (returns `ClaimsPrincipal?`); the sample accepts `alice` / `password`. The client still authenticates with Basic.
 - Refresh-token grant (`Http/RefreshTokenRequest.cs`, `Services/RefreshTokenRequestHandler.cs`): requires a host-provided `IRefreshTokenGrantValidator` receiving `(refreshToken, clientId)` and returning `ClaimsPrincipal?`. The sample uses a one-time, client-bound in-memory store and issues refresh tokens from the password/refresh flows.
 - Authorization-code grant (`Http/AuthorizationCodeRequest.cs`, `Services/AuthorizationCodeTokenRequestHandler.cs`): the binder requires `code` and `redirect_uri`; the handler takes `client_id` from Basic auth and calls `IAuthorizationCodeService.RedeemAsync`. The default `InMemoryAuthorizationCodeService` stores codes for 60 seconds, consumes them atomically with `TryRemove`, and binds them to client/redirect. It is single-instance; hosts can replace `IAuthorizationCodeService` and `ILoginPageRenderer`.
+- Localization (`src/Resources/UiStrings.resx` neutral English, `UiStrings.ru.resx` Russian; helper in `src/Resources/UiStrings.cs`): UI strings and `error_description` are resolved from `CultureInfo.CurrentUICulture`; `error` codes are never translated. `<NeutralLanguage>en</NeutralLanguage>` is set. The host must call `UseRequestLocalization` with the supported cultures; the sample uses `en`/`ru`. Satellite assemblies (`ru/OAuth.Endpoints.resources.dll`) must ship in the package.
 - `AddOAuthEndpointsSupport()` registers the `OAuthBasic` scheme as the default, the authorization policy, `IMemoryCache`, `IHttpContextAccessor`, `TimeProvider`, the token-request registry, `HandlersSet`, the default `client_credentials`/`password`/`refresh_token`/`authorization_code` handlers, `IAuthorizationCodeService` (`InMemoryAuthorizationCodeService`), `ILoginPageRenderer` (`DefaultLoginPageRenderer`), and `IClientAccessor`. The host still must register an `IClientPrincipalFactory` (including `FindByIdAsync` for authorization_code), an `IAccessTokenFactory`, and the validators it exposes (`IPasswordGrantValidator`, `IRefreshTokenGrantValidator`, `IUserAuthenticator`), and call `UseAuthentication()`/`UseAuthorization()`. The sample host shows the full wiring.
 
 ## Gotchas
@@ -50,6 +51,6 @@
 - The authorization endpoint returns HTML for the login/error pages and `302` redirects with `error`/`error_description`/`state`; all of these set `Cache-Control: no-store` and `Pragma: no-cache`. The default page also sets `X-Frame-Options`, `Referrer-Policy`, and CSP headers.
 - The token endpoint accepts only `application/x-www-form-urlencoded`. Grant types are bound by explicit `Bind(IFormCollection)` methods registered in `TokenRequestRegistry`; do not reintroduce JSON binding unless it is added as an explicit second mode.
 - `OAuthResult` serializes its read-only `Data` dictionary directly as the response body and sets `Cache-Control: no-store`/`Pragma: no-cache`; there are no typed token/error DTOs. Extend responses through `OAuthResultsFactory`, not new result classes. (`[JsonExtensionData]` with the parameterized constructor breaks under .NET 10 STJ.)
-- `OAuthErrors` is internal, but `OAuthError` and `OAuthResultsFactory` are public. It includes `invalid_request`, `invalid_client`, `invalid_grant`, `unauthorized_client`, `unsupported_grant_type`, `unsupported_response_type`, and `access_denied`. Grant-type sets on `ClientPrincipal` contain plain strings such as `"client_credentials"`.
+- `OAuthErrors` is internal, but `OAuthError` and `OAuthResultsFactory` are public. It includes `invalid_request`, `invalid_client`, `invalid_grant`, `unauthorized_client`, `unsupported_grant_type`, `unsupported_response_type`, and `access_denied`; its errors are properties whose descriptions come from `UiStrings` at request time. Custom `OAuthError` instances are not localized. Grant-type sets on `ClientPrincipal` contain plain strings such as `"client_credentials"`.
 - `IAccessTokenFactory` lives in `Services/ITokenFactory.cs` (file name does not match the type).
 - Comments in this codebase are sometimes Russian; match the surrounding style when editing.

@@ -1,3 +1,5 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Localization;
 using OAuth.Endpoints;
 using OAuth.Endpoints.Authentication;
 using OAuth.Endpoints.Sample;
@@ -25,6 +27,14 @@ builder.Services.AddSingleton<IUserAuthenticator>(
     services => services.GetRequiredService<InMemoryPasswordGrantValidator>());
 
 var app = builder.Build();
+
+var supportedCultures = new[] { new CultureInfo("en"), new CultureInfo("ru") };
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture("en"),
+    SupportedCultures = supportedCultures,
+    SupportedUICultures = supportedCultures,
+});
 
 app.UseAuthentication();
 app.UseAuthorization();

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Microsoft.AspNetCore.Http;
 using OAuth.Endpoints.Http;
@@ -9,9 +10,8 @@ public sealed class DefaultLoginPageRendererTests
     [Fact]
     public async Task Render_IncludesHiddenRequestFieldsAndHtmlEncodesValues()
     {
-        var context = new DefaultHttpContext();
-        context.Request.Path = "/oauth/authorize";
-        context.Response.Body = new MemoryStream();
+        using var culture = new CultureScope("en");
+        var context = NewContext();
 
         var request = new AuthorizationRequest(
             "client",
@@ -26,8 +26,7 @@ public sealed class DefaultLoginPageRendererTests
         Assert.Contains("no-store", context.Response.Headers.CacheControl.ToString());
         Assert.Equal("DENY", context.Response.Headers["X-Frame-Options"].ToString());
 
-        context.Response.Body.Position = 0;
-        var html = await new StreamReader(context.Response.Body, Encoding.UTF8).ReadToEndAsync();
+        var html = await ReadBodyAsync(context);
 
         Assert.Contains("name=\"client_id\" value=\"client\"", html);
         Assert.Contains(
@@ -41,9 +40,8 @@ public sealed class DefaultLoginPageRendererTests
     [Fact]
     public async Task Render_ShowsErrorAndCancelButton()
     {
-        var context = new DefaultHttpContext();
-        context.Request.Path = "/oauth/authorize";
-        context.Response.Body = new MemoryStream();
+        using var culture = new CultureScope("en");
+        var context = NewContext();
 
         var result = await new DefaultLoginPageRenderer().RenderAsync(
             context,
@@ -52,10 +50,82 @@ public sealed class DefaultLoginPageRendererTests
 
         await result.ExecuteAsync(context);
 
-        context.Response.Body.Position = 0;
-        var html = await new StreamReader(context.Response.Body, Encoding.UTF8).ReadToEndAsync();
+        var html = await ReadBodyAsync(context);
 
         Assert.Contains("Invalid username or password.", html);
         Assert.Contains("name=\"cancel\"", html);
+    }
+
+    [Fact]
+    public async Task Render_UsesRussianResources()
+    {
+        using var culture = new CultureScope("ru");
+        var context = NewContext();
+
+        var result = await new DefaultLoginPageRenderer().RenderAsync(
+            context,
+            new AuthorizationRequest("client", "https://client.example/callback", null),
+            null);
+
+        await result.ExecuteAsync(context);
+
+        var html = await ReadBodyAsync(context);
+
+        Assert.Contains("lang=\"ru\"", html);
+        Assert.Contains("Вход", html);
+        Assert.Contains("Имя пользователя", html);
+        Assert.Contains("Пароль", html);
+        Assert.Contains("Войти", html);
+        Assert.Contains("Отмена", html);
+        Assert.Contains("Продолжить в", html);
+    }
+
+    [Fact]
+    public async Task Render_FallsBackToEnglishForUnknownCulture()
+    {
+        using var culture = new CultureScope("fr");
+        var context = NewContext();
+
+        var result = await new DefaultLoginPageRenderer().RenderAsync(
+            context,
+            new AuthorizationRequest("client", "https://client.example/callback", null),
+            null);
+
+        await result.ExecuteAsync(context);
+
+        var html = await ReadBodyAsync(context);
+
+        Assert.Contains("Sign in", html);
+        Assert.Contains("Username", html);
+    }
+
+    private static DefaultHttpContext NewContext()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Path = "/oauth/authorize";
+        context.Response.Body = new MemoryStream();
+        return context;
+    }
+
+    private static async Task<string> ReadBodyAsync(DefaultHttpContext context)
+    {
+        context.Response.Body.Position = 0;
+        return await new StreamReader(context.Response.Body, Encoding.UTF8).ReadToEndAsync();
+    }
+
+    private sealed class CultureScope : IDisposable
+    {
+        private readonly CultureInfo original;
+
+        public CultureScope(string name)
+        {
+            original = CultureInfo.CurrentUICulture;
+            CultureInfo.CurrentUICulture = new CultureInfo(name);
+        }
+
+        public void Dispose()
+        {
+            CultureInfo.CurrentUICulture = original;
+        }
     }
 }

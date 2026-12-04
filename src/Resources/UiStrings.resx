@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="LoginTitle" xml:space="preserve">
+    <value>Sign in</value>
+  </data>
+  <data name="LoginHeading" xml:space="preserve">
+    <value>Sign in</value>
+  </data>
+  <data name="LoginContinueTo" xml:space="preserve">
+    <value>Continue to {0}.</value>
+  </data>
+  <data name="LoginUsername" xml:space="preserve">
+    <value>Username</value>
+  </data>
+  <data name="LoginPassword" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="LoginSignIn" xml:space="preserve">
+    <value>Sign in</value>
+  </data>
+  <data name="LoginCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="LoginCredentialsRequired" xml:space="preserve">
+    <value>Username and password are required.</value>
+  </data>
+  <data name="LoginInvalidCredentials" xml:space="preserve">
+    <value>Invalid username or password.</value>
+  </data>
+  <data name="ErrorInvalidRequestTitle" xml:space="preserve">
+    <value>Invalid request</value>
+  </data>
+  <data name="ErrorFormContentType" xml:space="preserve">
+    <value>The request must be application/x-www-form-urlencoded.</value>
+  </data>
+  <data name="ErrorFormUnreadable" xml:space="preserve">
+    <value>The form could not be read.</value>
+  </data>
+  <data name="ErrorInvalidAuthorizationTitle" xml:space="preserve">
+    <value>Invalid authorization request</value>
+  </data>
+  <data name="ErrorInvalidAuthorizationMessage" xml:space="preserve">
+    <value>The authorization request is invalid.</value>
+  </data>
+  <data name="ErrorNotConfiguredTitle" xml:space="preserve">
+    <value>authorization_code is not configured</value>
+  </data>
+  <data name="ErrorNotConfiguredMessage" xml:space="preserve">
+    <value>Register IUserAuthenticator to enable it.</value>
+  </data>
+  <data name="ErrorInvalidRequestDescription" xml:space="preserve">
+    <value>The request is missing a required parameter, includes an unsupported parameter value (other than grant type), repeats a parameter, includes multiple credentials, utilizes more than one mechanism for authenticating the client, or is otherwise malformed.</value>
+  </data>
+  <data name="ErrorUnsupportedGrantTypeDescription" xml:space="preserve">
+    <value>The authorization grant type is not supported by the authorization server.</value>
+  </data>
+  <data name="ErrorInvalidClientDescription" xml:space="preserve">
+    <value>Client authentication failed (e.g., unknown client, no client authentication included, or unsupported authentication method).</value>
+  </data>
+  <data name="ErrorInvalidGrantDescription" xml:space="preserve">
+    <value>The provided authorization grant (e.g., authorization code, resource owner credentials) or refresh token is invalid, expired, revoked, does not match the redirection URI used in the authorization request, or was issued to another client.</value>
+  </data>
+  <data name="ErrorUnauthorizedClientDescription" xml:space="preserve">
+    <value>The authenticated client is not authorized to use this authorization grant type.</value>
+  </data>
+  <data name="ErrorUnsupportedResponseTypeDescription" xml:space="preserve">
+    <value>The authorization server does not support obtaining an authorization code using this method.</value>
+  </data>
+  <data name="ErrorAccessDeniedDescription" xml:space="preserve">
+    <value>The resource owner or authorization server denied the request.</value>
+  </data>
+</root>

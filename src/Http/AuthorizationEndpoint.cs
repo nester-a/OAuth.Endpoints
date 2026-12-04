@@ -1,9 +1,9 @@
 using System.Security.Claims;
-using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Primitives;
+using OAuth.Endpoints.Resources;
 using OAuth.Endpoints.Security;
 
 namespace OAuth.Endpoints.Http;
@@ -38,7 +38,7 @@ internal static class AuthorizationEndpoint
         if (!context.Request.HasFormContentType)
         {
             return new HtmlResult(
-                "<h1>Invalid request</h1><p>The request must be application/x-www-form-urlencoded.</p>",
+                ErrorPage(UiStrings.ErrorInvalidRequestTitle, UiStrings.ErrorFormContentType),
                 StatusCodes.Status400BadRequest);
         }
 
@@ -61,7 +61,7 @@ internal static class AuthorizationEndpoint
         catch (InvalidDataException)
         {
             return new HtmlResult(
-                "<h1>Invalid request</h1><p>The form could not be read.</p>",
+                ErrorPage(UiStrings.ErrorInvalidRequestTitle, UiStrings.ErrorFormUnreadable),
                 StatusCodes.Status400BadRequest);
         }
 
@@ -87,7 +87,7 @@ internal static class AuthorizationEndpoint
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
         {
             return await renderer
-                .RenderAsync(context, validation.Request, "Username and password are required.")
+                .RenderAsync(context, validation.Request, UiStrings.LoginCredentialsRequired)
                 .ConfigureAwait(false);
         }
 
@@ -98,7 +98,7 @@ internal static class AuthorizationEndpoint
         if (principal?.Identity is not ClaimsIdentity identity)
         {
             return await renderer
-                .RenderAsync(context, validation.Request, "Invalid username or password.")
+                .RenderAsync(context, validation.Request, UiStrings.LoginInvalidCredentials)
                 .ConfigureAwait(false);
         }
 
@@ -184,9 +184,8 @@ internal static class AuthorizationEndpoint
                 validation.State);
         }
 
-        var message = validation.Error?.ErrorDescription ?? "The authorization request is invalid.";
         return new HtmlResult(
-            $"<h1>Invalid authorization request</h1><p>{HtmlEncoder.Default.Encode(message)}</p>",
+            ErrorPage(UiStrings.ErrorInvalidAuthorizationTitle, UiStrings.ErrorInvalidAuthorizationMessage),
             StatusCodes.Status400BadRequest);
     }
 
@@ -228,8 +227,14 @@ internal static class AuthorizationEndpoint
     private static IResult NotConfigured()
     {
         return new HtmlResult(
-            "<h1>authorization_code is not configured</h1><p>Register IUserAuthenticator to enable it.</p>",
+            ErrorPage(UiStrings.ErrorNotConfiguredTitle, UiStrings.ErrorNotConfiguredMessage),
             StatusCodes.Status501NotImplemented);
+    }
+
+    private static string ErrorPage(string title, string message)
+    {
+        var encoder = HtmlEncoding.Encoder;
+        return $"<h1>{encoder.Encode(title)}</h1><p>{encoder.Encode(message)}</p>";
     }
 
     private sealed record AuthorizationParameters(
