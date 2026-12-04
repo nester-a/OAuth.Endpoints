@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using OAuth.Endpoints.Http;
+using OAuth.Endpoints.Security;
 
 namespace OAuth.Endpoints.Authorization;
 
@@ -11,6 +14,25 @@ namespace OAuth.Endpoints.Authorization;
 public sealed class OAuthAuthorizationMiddlewareResultHandler : IAuthorizationMiddlewareResultHandler
 {
     private readonly AuthorizationMiddlewareResultHandler fallback = new();
+    private readonly ILogger<OAuthAuthorizationMiddlewareResultHandler> logger;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="OAuthAuthorizationMiddlewareResultHandler"/> class
+    /// without logging.
+    /// </summary>
+    public OAuthAuthorizationMiddlewareResultHandler()
+        : this(NullLogger<OAuthAuthorizationMiddlewareResultHandler>.Instance)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="OAuthAuthorizationMiddlewareResultHandler"/> class.
+    /// </summary>
+    /// <param name="logger">Logger used for OAuth policy failures.</param>
+    public OAuthAuthorizationMiddlewareResultHandler(ILogger<OAuthAuthorizationMiddlewareResultHandler> logger)
+    {
+        this.logger = logger ?? NullLogger<OAuthAuthorizationMiddlewareResultHandler>.Instance;
+    }
 
     /// <summary>
     /// Handles the result of the authorization middleware.
@@ -31,6 +53,11 @@ public sealed class OAuthAuthorizationMiddlewareResultHandler : IAuthorizationMi
                 .OfType<OAuthFailureReason>()
                 .FirstOrDefault() is { } reason)
         {
+            var clientId = (context.User as ClientPrincipal)?.Identity?.ClientId;
+            logger.LogWarning(
+                "Authorization failed with OAuth error '{Error}' for client '{ClientId}'.",
+                reason.Error.Error,
+                clientId);
             return OAuthResultsFactory.CreteError(reason.Error).ExecuteAsync(context);
         }
 

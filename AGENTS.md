@@ -45,6 +45,14 @@
 - Localization (`src/Resources/UiStrings.resx` neutral English, `UiStrings.ru.resx` Russian; helper in `src/Resources/UiStrings.cs`): UI strings and `error_description` are resolved from `CultureInfo.CurrentUICulture`; `error` codes are never translated. `<NeutralLanguage>en</NeutralLanguage>` is set. The host must call `UseRequestLocalization` with the supported cultures; the sample uses `en`/`ru`. Satellite assemblies (`ru/OAuth.Endpoints.resources.dll`) must ship in the package.
 - `AddOAuthEndpointsSupport()` registers the `OAuthBasic` scheme as the default, the `AllowGrantType` and `RequireClient` authorization policies (with `AllowGrantTypeHandler` and `RequireClientHandler`), `IMemoryCache`, `IHttpContextAccessor`, `TimeProvider`, the token-request registry, `HandlersSet`, the default `client_credentials`/`password`/`refresh_token`/`authorization_code` handlers, `IAuthorizationCodeService` (`InMemoryAuthorizationCodeService`), `ILoginPageRenderer` (`DefaultLoginPageRenderer`), and `IClientAccessor`. The host still must register an `IClientPrincipalFactory` (including `FindByIdAsync` for authorization_code), an `IAccessTokenFactory`, and the validators it exposes (`IPasswordGrantValidator`, `IRefreshTokenGrantValidator`, `IUserAuthenticator`), plus `ITokenIntrospectionService`/`ITokenRevocationService` when mapping the optional endpoints. The host must call `UseAuthentication()`/`UseAuthorization()`. The sample host shows the full wiring.
 
+## Logging
+
+- The library uses plain `ILogger` with named message placeholders (no custom EventIds). Keep the set focused: authentication success/failure, OAuth policy failures, token issuance/rejection, authorization-code issuance/login failures, and revocation processing.
+- Static endpoints use categories from `Logging/OAuthLogCategories.cs`; handlers and the policy result handler use `ILogger<T>`. Successful token/code issuance is `Information`; introspection results are `Debug` because of their volume.
+- Never log access/refresh tokens, authorization codes, passwords, client secrets, raw `Authorization` headers, usernames/subjects, or full redirect URIs. `client_id`, `grant_type`, `token_type_hint`, and OAuth error codes are allowed.
+- Unhandled host exceptions are left to ASP.NET Core's `Error` logging; do not catch and duplicate them.
+- Logging tests live in `tests/OAuth.Endpoints.Tests/Integration/LoggingTests.cs` and capture `ILoggerProvider` output.
+
 ## Gotchas
 
 - Auth/authz failures now produce OAuth JSON: challenge → `401 invalid_client` + `WWW-Authenticate`; policy failure → `400` via `OAuthAuthorizationMiddlewareResultHandler`; unknown grant → `unsupported_grant_type`; known but disallowed grant → `unauthorized_client`. All `OAuthResult` and `OAuthEmptyResult` responses set `Cache-Control: no-store` and `Pragma: no-cache`.

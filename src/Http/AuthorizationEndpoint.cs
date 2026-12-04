@@ -2,7 +2,9 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
+using OAuth.Endpoints.Logging;
 using OAuth.Endpoints.Resources;
 using OAuth.Endpoints.Security;
 
@@ -12,8 +14,9 @@ internal static class AuthorizationEndpoint
 {
     private const string AuthorizationCodeGrantType = "authorization_code";
 
-    internal static async Task<IResult> HandleGetAsync(HttpContext context)
+    internal static async Task<IResult> HandleGetAsync(HttpContext context, ILoggerFactory loggerFactory)
     {
+        var logger = loggerFactory.CreateLogger(OAuthLogCategories.AuthorizationEndpoint);
         var services = context.RequestServices;
         var clientFactory = services.GetRequiredService<IClientPrincipalFactory>();
         var authenticator = services.GetService<IUserAuthenticator>();
@@ -21,6 +24,7 @@ internal static class AuthorizationEndpoint
 
         if (authenticator is null)
         {
+            logger.LogWarning("Authorization endpoint is not configured. Register IUserAuthenticator.");
             return NotConfigured();
         }
 
@@ -28,15 +32,25 @@ internal static class AuthorizationEndpoint
         var validation = await ValidateAsync(parameters, clientFactory, context.RequestAborted)
             .ConfigureAwait(false);
 
-        return validation.Request is null
-            ? ErrorResult(validation)
-            : await renderer.RenderAsync(context, validation.Request, error: null).ConfigureAwait(false);
+        if (validation.Request is null)
+        {
+            logger.LogWarning(
+                "Authorization request rejected with error '{Error}'.",
+                validation.Error?.Error ?? OAuthErrors.InvalidRequest.Error);
+            return ErrorResult(validation);
+        }
+
+        return await renderer.RenderAsync(context, validation.Request, error: null).ConfigureAwait(false);
     }
 
-    internal static async Task<IResult> HandlePostAsync(HttpContext context)
+    internal static async Task<IResult> HandlePostAsync(HttpContext context, ILoggerFactory loggerFactory)
     {
+        var logger = loggerFactory.CreateLogger(OAuthLogCategories.AuthorizationEndpoint);
+
         if (!context.Request.HasFormContentType)
         {
+            logger.LogWarning(
+                "Login form could not be read because the request is not application/x-www-form-urlencoded.");
             return new HtmlResult(
                 ErrorPage(UiStrings.ErrorInvalidRequestTitle, UiStrings.ErrorFormContentType),
                 StatusCodes.Status400BadRequest);
@@ -50,6 +64,7 @@ internal static class AuthorizationEndpoint
 
         if (authenticator is null)
         {
+            logger.LogWarning("Authorization endpoint is not configured. Register IUserAuthenticator.");
             return NotConfigured();
         }
 
@@ -60,6 +75,7 @@ internal static class AuthorizationEndpoint
         }
         catch (InvalidDataException)
         {
+            logger.LogWarning("Login form could not be read.");
             return new HtmlResult(
                 ErrorPage(UiStrings.ErrorInvalidRequestTitle, UiStrings.ErrorFormUnreadable),
                 StatusCodes.Status400BadRequest);
@@ -71,11 +87,17 @@ internal static class AuthorizationEndpoint
 
         if (validation.Request is null)
         {
+            logger.LogWarning(
+                "Authorization request rejected with error '{Error}'.",
+                validation.Error?.Error ?? OAuthErrors.InvalidRequest.Error);
             return ErrorResult(validation);
         }
 
         if (form.ContainsKey("cancel"))
         {
+            logger.LogInformation(
+                "User denied the authorization request for client '{ClientId}'.",
+                validation.Request.ClientId);
             return RedirectError(
                 validation.Request.RedirectUri,
                 OAuthErrors.AccessDenied,
@@ -86,6 +108,9 @@ internal static class AuthorizationEndpoint
         var password = form["password"].ToString();
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
         {
+            logger.LogInformation(
+                "Login form submitted without credentials for client '{ClientId}'.",
+                validation.Request.ClientId);
             return await renderer
                 .RenderAsync(context, validation.Request, UiStrings.LoginCredentialsRequired)
                 .ConfigureAwait(false);
@@ -97,6 +122,9 @@ internal static class AuthorizationEndpoint
 
         if (principal?.Identity is not ClaimsIdentity identity)
         {
+            logger.LogInformation(
+                "Login failed for client '{ClientId}'.",
+                validation.Request.ClientId);
             return await renderer
                 .RenderAsync(context, validation.Request, UiStrings.LoginInvalidCredentials)
                 .ConfigureAwait(false);
@@ -111,6 +139,9 @@ internal static class AuthorizationEndpoint
                 context.RequestAborted)
             .ConfigureAwait(false);
 
+        logger.LogInformation(
+            "Authorization code issued for client '{ClientId}'.",
+            validation.Request.ClientId);
         return Redirect(validation.Request.RedirectUri, code, validation.Request.State);
     }
 

@@ -1,11 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using OAuth.Endpoints.Logging;
 using OAuth.Endpoints.Security;
 
 namespace OAuth.Endpoints.Http;
 
 internal static class IntrospectionEndpoint
 {
-    internal static async Task<IResult> HandleAsync(HttpContext context)
+    internal static async Task<IResult> HandleAsync(HttpContext context, ILoggerFactory loggerFactory)
     {
         if (!context.Request.HasFormContentType)
         {
@@ -47,6 +49,13 @@ internal static class IntrospectionEndpoint
         var result = await introspection
             .IntrospectAsync(token, tokenTypeHint, clientId, context.RequestAborted)
             .ConfigureAwait(false);
+
+        var logger = loggerFactory.CreateLogger(OAuthLogCategories.IntrospectionEndpoint);
+        logger.LogDebug(
+            "Introspection request for client '{ClientId}' with token_type_hint '{TokenTypeHint}' returned active={Active}.",
+            clientId,
+            tokenTypeHint,
+            result?.Active == true);
 
         return OAuthResultsFactory.CreateIntrospectionResult(result);
     }

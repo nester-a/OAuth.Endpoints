@@ -64,6 +64,7 @@ public class OAuthBasicAuthenticationHandler : AuthenticationHandler<OAuthBasicS
         var encodedCredentials = header[AuthenticationHeaderPrefix.Length..].Trim();
         if (encodedCredentials.Length == 0)
         {
+            Logger.LogInformation("Client authentication failed.");
             return OAuthBasicAuthenticationFails.CredentialsAreNotValid;
         }
 
@@ -75,9 +76,16 @@ public class OAuthBasicAuthenticationHandler : AuthenticationHandler<OAuthBasicS
         if (cacheKey is not null &&
             memoryCache.TryGetValue<ClientPrincipal>(cacheKey, out var cachedPrincipal))
         {
-            return cachedPrincipal is not null
-                ? AuthenticateResult.Success(new AuthenticationTicket(cachedPrincipal, Scheme.Name))
-                : OAuthBasicAuthenticationFails.ClientNotFound;
+            if (cachedPrincipal is not null)
+            {
+                Logger.LogInformation(
+                    "Client '{ClientId}' authenticated successfully.",
+                    cachedPrincipal.Identity?.ClientId);
+                return AuthenticateResult.Success(new AuthenticationTicket(cachedPrincipal, Scheme.Name));
+            }
+
+            Logger.LogInformation("Client authentication failed.");
+            return OAuthBasicAuthenticationFails.ClientNotFound;
         }
 
         string credentials;
@@ -87,12 +95,14 @@ public class OAuthBasicAuthenticationHandler : AuthenticationHandler<OAuthBasicS
         }
         catch (FormatException)
         {
+            Logger.LogInformation("Client authentication failed.");
             return OAuthBasicAuthenticationFails.CredentialsAreNotValid;
         }
 
         var separatorIndex = credentials.IndexOf(':', StringComparison.Ordinal);
         if (separatorIndex < 0)
         {
+            Logger.LogInformation("Client authentication failed.");
             return OAuthBasicAuthenticationFails.MissingSeparator;
         }
 
@@ -106,9 +116,16 @@ public class OAuthBasicAuthenticationHandler : AuthenticationHandler<OAuthBasicS
             memoryCache.Set(cacheKey, principal, ttl);
         }
 
-        return principal is not null
-            ? AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name))
-            : OAuthBasicAuthenticationFails.ClientNotFound;
+        if (principal is not null)
+        {
+            Logger.LogInformation(
+                "Client '{ClientId}' authenticated successfully.",
+                principal.Identity?.ClientId);
+            return AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name));
+        }
+
+        Logger.LogInformation("Client authentication failed.");
+        return OAuthBasicAuthenticationFails.ClientNotFound;
     }
 
     private static string CreateCacheKey(string encodedCredentials)

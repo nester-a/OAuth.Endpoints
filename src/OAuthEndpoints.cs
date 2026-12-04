@@ -2,9 +2,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using OAuth.Endpoints.Authentication;
 using OAuth.Endpoints.Authorization;
 using OAuth.Endpoints.Http;
+using OAuth.Endpoints.Logging;
 using OAuth.Endpoints.Security;
 using OAuth.Endpoints.Services;
 
@@ -43,10 +45,13 @@ public static class OAuthEndpoints
         oauth.MapGet("/authorize", (Delegate)AuthorizationEndpoint.HandleGetAsync).AllowAnonymous();
         oauth.MapPost("/authorize", (Delegate)AuthorizationEndpoint.HandlePostAsync).AllowAnonymous();
 
-        oauth.MapPost("/token", async (HttpContext httpContext, TokenRequestRegistry tokenRequests, HandlersSet handlersSet) =>
+        oauth.MapPost("/token", async (HttpContext httpContext, TokenRequestRegistry tokenRequests, HandlersSet handlersSet, ILoggerFactory loggerFactory) =>
         {
+            var logger = loggerFactory.CreateLogger(OAuthLogCategories.TokenEndpoint);
+
             if (!httpContext.Request.HasFormContentType)
             {
+                logger.LogWarning("Token request rejected: the request is not application/x-www-form-urlencoded.");
                 return OAuthResultsFactory.CreteError(OAuthErrors.InvalidRequest);
             }
 
@@ -54,20 +59,55 @@ public static class OAuthEndpoints
             var grantType = form["grant_type"].ToString();
             if (string.IsNullOrWhiteSpace(grantType))
             {
+                logger.LogWarning("Token request rejected: grant_type is missing.");
                 return OAuthResultsFactory.CreteError(OAuthErrors.InvalidRequest);
             }
 
             if (!handlersSet.TryGetHandler(grantType, out var handler))
             {
+                logger.LogWarning(
+                    "Token request rejected: unsupported grant_type '{GrantType}'.",
+                    grantType);
                 return OAuthResultsFactory.CreteError(OAuthErrors.UnsupportedGrantType);
             }
 
             if (!tokenRequests.TryCreate(grantType, form, out var request))
             {
+                logger.LogWarning(
+                    "Token request rejected: no binder registered for grant_type '{GrantType}'.",
+                    grantType);
                 return OAuthResultsFactory.CreteError(OAuthErrors.InvalidRequest);
             }
 
-            return await handler.HandleAsync(request, httpContext.RequestAborted).ConfigureAwait(false);
+            var result = await handler.HandleAsync(request, httpContext.RequestAborted).ConfigureAwait(false);
+            var clientId = (httpContext.User as ClientPrincipal)?.Identity?.ClientId;
+            var error = result.Data.TryGetValue("error", out var errorValue) ? errorValue as string : null;
+
+            if (error is null)
+            {
+                logger.LogInformation(
+                    "Access token issued for client '{ClientId}' with grant_type '{GrantType}'.",
+                    clientId,
+                    grantType);
+            }
+            else if (string.Equals(error, "invalid_grant", StringComparison.Ordinal))
+            {
+                logger.LogInformation(
+                    "Token request failed for client '{ClientId}' with grant_type '{GrantType}': {Error}.",
+                    clientId,
+                    grantType,
+                    error);
+            }
+            else
+            {
+                logger.LogWarning(
+                    "Token request rejected for client '{ClientId}' with grant_type '{GrantType}': {Error}.",
+                    clientId,
+                    grantType,
+                    error);
+            }
+
+            return result;
         }).RequireAuthorization(new AuthorizeAttribute() { Policy = AllowGrantTypeRequirement.PolicyName });
 
         return new OAuthEndpointRouteBuilder(builder);

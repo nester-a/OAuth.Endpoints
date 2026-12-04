@@ -252,6 +252,40 @@ This enables `Accept-Language`, the `culture`/`ui-culture` query parameters, and
 the culture cookie. The library does not add its own middleware. To add another
 language, add `UiStrings.<culture>.resx` next to the existing resource files.
 
+## Logging
+
+The library writes focused security and operational events through the standard
+`ILogger` infrastructure. It never logs access tokens, refresh tokens,
+authorization codes, passwords, client secrets, raw `Authorization` headers,
+usernames, subjects, or full redirect URIs.
+
+| Category | Level | Event |
+|---|---|---|
+| `OAuth.Endpoints.Authentication.OAuthBasicAuthenticationHandler` | Information | client authenticated successfully / authentication failed |
+| `OAuth.Endpoints.Authorization.OAuthAuthorizationMiddlewareResultHandler` | Warning | policy failure with an OAuth error |
+| `OAuth.Endpoints.TokenEndpoint` | Information | token issued / `invalid_grant` |
+| `OAuth.Endpoints.TokenEndpoint` | Warning | malformed request, unsupported grant type, missing binder |
+| `OAuth.Endpoints.AuthorizationEndpoint` | Information | authorization code issued, login failed, user denied, missing credentials |
+| `OAuth.Endpoints.AuthorizationEndpoint` | Warning | invalid authorization request, unreadable form, missing `IUserAuthenticator` |
+| `OAuth.Endpoints.IntrospectionEndpoint` | Debug | introspection result (`active`) |
+| `OAuth.Endpoints.RevocationEndpoint` | Information | revocation request processed |
+| `OAuth.Endpoints.RevocationEndpoint` | Warning | unsupported token type hint |
+
+Unhandled exceptions from host services are logged by ASP.NET Core; the library
+does not duplicate them. Use standard `Logging:LogLevel` configuration to filter
+categories:
+
+```json
+{
+  "Logging": {
+    "LogLevel": {
+      "OAuth.Endpoints": "Information",
+      "OAuth.Endpoints.IntrospectionEndpoint": "Debug"
+    }
+  }
+}
+```
+
 ## Adding a custom grant type
 
 Register the request binder and handler together:
