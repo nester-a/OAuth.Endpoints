@@ -87,4 +87,13 @@
   <data name="ErrorInvalidTargetDescription" xml:space="preserve">
     <value>The requested resource is invalid, missing, unknown, or malformed.</value>
   </data>
+  <data name="ErrorPkceChallengeRequiredDescription" xml:space="preserve">
+    <value>PKCE is required, so the authorization request must include code_challenge.</value>
+  </data>
+  <data name="ErrorPkceChallengeInvalidDescription" xml:space="preserve">
+    <value>The code_challenge parameter is malformed.</value>
+  </data>
+  <data name="ErrorPkceMethodUnsupportedDescription" xml:space="preserve">
+    <value>The code_challenge_method is not supported. Use S256.</value>
+  </data>
 </root>

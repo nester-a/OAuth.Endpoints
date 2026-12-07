@@ -22,6 +22,8 @@ internal static class AuthorizationEndpoint
         var authenticator = services.GetService<IUserAuthenticator>();
         var renderer = services.GetRequiredService<ILoginPageRenderer>();
         var resourceIndicators = services.GetService<ResourceIndicatorProcessor>();
+        var pkce = services.GetService<PkceProcessor>();
+        var issuer = services.GetService<IssuerProvider>();
 
         if (authenticator is null)
         {
@@ -30,7 +32,7 @@ internal static class AuthorizationEndpoint
         }
 
         var parameters = AuthorizationParameters.FromQuery(context.Request.Query);
-        var validation = await ValidateAsync(parameters, clientFactory, resourceIndicators, context.RequestAborted)
+        var validation = await ValidateAsync(parameters, clientFactory, pkce, resourceIndicators, context.RequestAborted)
             .ConfigureAwait(false);
 
         if (validation.Request is null)
@@ -38,7 +40,7 @@ internal static class AuthorizationEndpoint
             logger.LogWarning(
                 "Authorization request rejected with error '{Error}'.",
                 validation.Error?.Error ?? OAuthErrors.InvalidRequest.Error);
-            return ErrorResult(validation);
+            return ErrorResult(validation, issuer);
         }
 
         return await renderer.RenderAsync(context, validation.Request, error: null).ConfigureAwait(false);
@@ -63,6 +65,8 @@ internal static class AuthorizationEndpoint
         var renderer = services.GetRequiredService<ILoginPageRenderer>();
         var authorizationCodes = services.GetRequiredService<IAuthorizationCodeService>();
         var resourceIndicators = services.GetService<ResourceIndicatorProcessor>();
+        var pkce = services.GetService<PkceProcessor>();
+        var issuer = services.GetService<IssuerProvider>();
 
         if (authenticator is null)
         {
@@ -84,7 +88,7 @@ internal static class AuthorizationEndpoint
         }
 
         var parameters = AuthorizationParameters.FromForm(form);
-        var validation = await ValidateAsync(parameters, clientFactory, resourceIndicators, context.RequestAborted)
+        var validation = await ValidateAsync(parameters, clientFactory, pkce, resourceIndicators, context.RequestAborted)
             .ConfigureAwait(false);
 
         if (validation.Request is null)
@@ -92,7 +96,7 @@ internal static class AuthorizationEndpoint
             logger.LogWarning(
                 "Authorization request rejected with error '{Error}'.",
                 validation.Error?.Error ?? OAuthErrors.InvalidRequest.Error);
-            return ErrorResult(validation);
+            return ErrorResult(validation, issuer);
         }
 
         if (form.ContainsKey("cancel"))
@@ -103,7 +107,8 @@ internal static class AuthorizationEndpoint
             return RedirectError(
                 validation.Request.RedirectUri,
                 OAuthErrors.AccessDenied,
-                validation.Request.State);
+                validation.Request.State,
+                issuer);
         }
 
         var username = form["username"].ToString();
@@ -140,6 +145,8 @@ internal static class AuthorizationEndpoint
                     validation.Request.RedirectUri)
                 {
                     Resources = validation.Request.Resources,
+                    CodeChallenge = validation.Request.CodeChallenge,
+                    CodeChallengeMethod = validation.Request.CodeChallengeMethod,
                 },
                 context.RequestAborted)
             .ConfigureAwait(false);
@@ -147,12 +154,13 @@ internal static class AuthorizationEndpoint
         logger.LogInformation(
             "Authorization code issued for client '{ClientId}'.",
             validation.Request.ClientId);
-        return Redirect(validation.Request.RedirectUri, code, validation.Request.State);
+        return Redirect(validation.Request.RedirectUri, code, validation.Request.State, issuer);
     }
 
     private static async Task<ValidationResult> ValidateAsync(
         AuthorizationParameters parameters,
         IClientPrincipalFactory clientFactory,
+        PkceProcessor? pkce,
         ResourceIndicatorProcessor? resourceIndicators,
         CancellationToken cancellationToken)
     {
@@ -188,6 +196,23 @@ internal static class AuthorizationEndpoint
                 parameters.State);
         }
 
+        string? codeChallenge = null;
+        string? codeChallengeMethod = null;
+        if (pkce is not null)
+        {
+            var pkceResult = pkce.Validate(parameters.CodeChallenge, parameters.CodeChallengeMethod);
+            if (!pkceResult.IsValid)
+            {
+                return ValidationResult.Redirect(
+                    pkceResult.Error ?? OAuthErrors.InvalidRequest,
+                    parameters.RedirectUri,
+                    parameters.State);
+            }
+
+            codeChallenge = pkceResult.CodeChallenge;
+            codeChallengeMethod = pkceResult.CodeChallengeMethod;
+        }
+
         IReadOnlyList<string> resources = [];
         if (resourceIndicators is not null)
         {
@@ -216,6 +241,8 @@ internal static class AuthorizationEndpoint
             parameters.State)
         {
             Resources = resources,
+            CodeChallenge = codeChallenge,
+            CodeChallengeMethod = codeChallengeMethod,
         });
     }
 
@@ -236,14 +263,15 @@ internal static class AuthorizationEndpoint
             string.Equals(uri.OriginalString, redirectUri, StringComparison.Ordinal)) == true;
     }
 
-    private static IResult ErrorResult(ValidationResult validation)
+    private static IResult ErrorResult(ValidationResult validation, IssuerProvider? issuer)
     {
         if (validation.RedirectUri is not null)
         {
             return RedirectError(
                 validation.RedirectUri,
                 validation.Error ?? OAuthErrors.InvalidRequest,
-                validation.State);
+                validation.State,
+                issuer);
         }
 
         return new HtmlResult(
@@ -251,12 +279,18 @@ internal static class AuthorizationEndpoint
             StatusCodes.Status400BadRequest);
     }
 
-    private static IResult Redirect(string redirectUri, string code, string? state)
+    private static IResult Redirect(
+        string redirectUri,
+        string code,
+        string? state,
+        IssuerProvider? issuer)
     {
-        var parameters = new Dictionary<string, string?>(2)
+        var parameters = new Dictionary<string, string?>(3)
         {
             ["code"] = code,
         };
+
+        AddIssuer(parameters, issuer);
 
         if (!string.IsNullOrEmpty(state))
         {
@@ -266,9 +300,13 @@ internal static class AuthorizationEndpoint
         return new OAuthRedirectResult(QueryHelpers.AddQueryString(redirectUri, parameters));
     }
 
-    private static IResult RedirectError(string redirectUri, OAuthError error, string? state)
+    private static IResult RedirectError(
+        string redirectUri,
+        OAuthError error,
+        string? state,
+        IssuerProvider? issuer)
     {
-        var parameters = new Dictionary<string, string?>(3)
+        var parameters = new Dictionary<string, string?>(4)
         {
             ["error"] = error.Error,
         };
@@ -278,12 +316,22 @@ internal static class AuthorizationEndpoint
             parameters["error_description"] = error.ErrorDescription;
         }
 
+        AddIssuer(parameters, issuer);
+
         if (!string.IsNullOrEmpty(state))
         {
             parameters["state"] = state;
         }
 
         return new OAuthRedirectResult(QueryHelpers.AddQueryString(redirectUri, parameters));
+    }
+
+    private static void AddIssuer(Dictionary<string, string?> parameters, IssuerProvider? issuer)
+    {
+        if (issuer?.Issuer is { Length: > 0 } value)
+        {
+            parameters["iss"] = value;
+        }
     }
 
     private static IResult NotConfigured()
@@ -304,7 +352,9 @@ internal static class AuthorizationEndpoint
         string? RedirectUri,
         string? ResponseType,
         string? State,
-        StringValues Resources)
+        StringValues Resources,
+        string? CodeChallenge,
+        string? CodeChallengeMethod)
     {
         public static AuthorizationParameters FromQuery(IQueryCollection query)
         {
@@ -313,7 +363,9 @@ internal static class AuthorizationEndpoint
                 Value(query["redirect_uri"]),
                 Value(query["response_type"]),
                 Value(query["state"]),
-                query["resource"]);
+                query["resource"],
+                Value(query["code_challenge"]),
+                Value(query["code_challenge_method"]));
         }
 
         public static AuthorizationParameters FromForm(IFormCollection form)
@@ -323,7 +375,9 @@ internal static class AuthorizationEndpoint
                 Value(form["redirect_uri"]),
                 Value(form["response_type"]),
                 Value(form["state"]),
-                form["resource"]);
+                form["resource"],
+                Value(form["code_challenge"]),
+                Value(form["code_challenge_method"]));
         }
 
         private static string? Value(StringValues values)

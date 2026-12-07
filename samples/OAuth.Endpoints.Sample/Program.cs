@@ -9,7 +9,9 @@ using OAuth.Endpoints.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOAuthEndpointsSupport()
-    .WithResourceIndicators();
+    .WithResourceIndicators()
+    .WithPkce()
+    .WithIssuer("http://127.0.0.1:5199");
 builder.Services.Configure<OAuthBasicSchemeOptions>(OAuthBasicAuthentication.SchemeName, options =>
 {
     options.PrincipalAbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5);
@@ -46,7 +48,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapOAuthEndpoints()
     .MapIntrospect()
-    .MapRevoke();
+    .MapRevoke()
+    .MapMetadata();
 
 app.MapGet("/callback", (string? code, string? state, string? error) =>
 {
@@ -61,6 +64,7 @@ app.MapGet("/callback", (string? code, string? state, string? error) =>
         "Exchange it with:\n" +
         $"curl -u client:secret -d grant_type=authorization_code -d code={code} " +
         "-d redirect_uri=http://127.0.0.1:5199/callback " +
+        "-d code_verifier=<the verifier you used> " +
         "http://127.0.0.1:5199/oauth/token");
 });
 

@@ -39,6 +39,7 @@ public static class OAuthEndpoints
     public static OAuthEndpointRouteBuilder MapOAuthEndpoints(this IEndpointRouteBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        EnsurePkceSupported(builder.ServiceProvider);
 
         var oauth = builder.MapGroup("/oauth");
 
@@ -132,6 +133,24 @@ public static class OAuthEndpoints
         return new OAuthEndpointRouteBuilder(builder);
     }
 
+    private static void EnsurePkceSupported(IServiceProvider serviceProvider)
+    {
+        var isService = serviceProvider.GetService<IServiceProviderIsService>();
+        if (isService?.IsService(typeof(PkceProcessor)) != true)
+        {
+            return;
+        }
+
+        using var scope = serviceProvider.CreateScope();
+        var authorizationCodes = scope.ServiceProvider.GetService<IAuthorizationCodeService>();
+        if (authorizationCodes is not IPkceBoundAuthorizationCodeService)
+        {
+            throw new InvalidOperationException(
+                "PKCE is enabled, but the registered IAuthorizationCodeService does not implement " +
+                "IPkceBoundAuthorizationCodeService. Implement the interface or disable PKCE.");
+        }
+    }
+
     /// <summary>
     /// Registers the services required by the OAuth endpoints.
     /// </summary>
@@ -198,6 +217,8 @@ public static class OAuthEndpoints
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.TryAddSingleton<IAuthorizationCodeService, InMemoryAuthorizationCodeService>();
         services.TryAddSingleton<ILoginPageRenderer, DefaultLoginPageRenderer>();
+        services.TryAddSingleton<IssuerProvider>();
+        services.TryAddSingleton<OAuthMetadataState>();
 
         services.AddSingleton<TokenRequestRegistry>(provider =>
         {

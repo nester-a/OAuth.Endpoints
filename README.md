@@ -9,6 +9,10 @@ The library handles client authentication, the interactive authorization endpoin
 > source-breaking for code that used the returned value as `IServiceCollection`: use `.Services`
 > (for example, `services.AddOAuthEndpointsSupport().Services.AddSingleton(...)`) or ignore the
 > return value. Use the builder to enable optional features such as RFC 8707 resource indicators.
+>
+> **2.1.0:** adds opt-in PKCE (RFC 7636), the RFC 9207 `iss` authorization response parameter, and
+> RFC 8414 authorization server metadata. All three are opt-in, so existing hosts keep their
+> behavior until they enable them.
 
 Optional token introspection (RFC 7662) and revocation (RFC 7009) endpoints can be mapped explicitly:
 
@@ -36,6 +40,9 @@ Authorization: Basic base64(client_id + ":" + client_secret)
 ```
 
 The token endpoint accepts `application/x-www-form-urlencoded` requests and responds with JSON.
+
+PKCE (RFC 7636) is available as an opt-in for the authorization-code flow; see
+[PKCE](#pkce-rfc-7636).
 
 ## Resource indicators (RFC 8707)
 
@@ -94,6 +101,71 @@ omitting `resource` at the token endpoint reuses the resources granted with the 
 Custom `ILoginPageRenderer` implementations must render the `resource` hidden fields, and
 custom `IAuthorizationCodeService` implementations should also implement
 `IResourceBoundAuthorizationCodeService` to preserve the granted resources.
+
+## PKCE (RFC 7636)
+
+PKCE is opt-in:
+
+```csharp
+builder.Services.AddOAuthEndpointsSupport()
+    .WithPkce();
+```
+
+When enabled, every authorization request must include `code_challenge` and
+`code_challenge_method=S256`. `plain` is rejected unless `PkceOptions.AllowPlain` is enabled,
+and the challenge parameter is optional only when `PkceOptions.Required` is set to `false`.
+Missing or malformed values produce `invalid_request`, redirected to the client when the client
+and redirect URI are valid. The library also renders the PKCE parameters as hidden fields on the
+login page; a custom `ILoginPageRenderer` must preserve them.
+
+The challenge is bound to the authorization code. At the token endpoint the client must send the
+matching `code_verifier`: a missing or wrong verifier produces `invalid_grant`, and the code is
+consumed. The default `InMemoryAuthorizationCodeService` implements
+`IPkceBoundAuthorizationCodeService`; custom code stores must implement it as well, otherwise
+`MapOAuthEndpoints()` throws at startup.
+
+A client can build the challenge with `BASE64URL(SHA256(ASCII(code_verifier)))`. For manual
+testing, the RFC 7636 Appendix B vector is:
+
+```text
+code_verifier  = dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk
+code_challenge = E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+code_challenge_method = S256
+```
+
+## Issuer (RFC 9207)
+
+The `iss` authorization response parameter is enabled by configuring the issuer:
+
+```csharp
+builder.Services.AddOAuthEndpointsSupport()
+    .WithIssuer("https://auth.example.com");
+```
+
+`iss` is added to authorization success and error redirects. The issuer must be an absolute
+HTTPS URI without a query or a fragment; HTTP is accepted only for loopback addresses, and a
+trailing slash is removed. When no issuer is configured, `iss` is not emitted.
+
+## Authorization server metadata (RFC 8414)
+
+Map the metadata endpoint after mapping the core endpoints:
+
+```csharp
+app.MapOAuthEndpoints()
+   .MapMetadata();
+```
+
+`GET /.well-known/oauth-authorization-server` then returns the server metadata: `issuer`,
+`authorization_endpoint`, `token_endpoint`, `response_types_supported`,
+`grant_types_supported` (including custom grants), `token_endpoint_auth_methods_supported`,
+`authorization_response_iss_parameter_supported`, and `code_challenge_methods_supported` when
+PKCE is enabled. `introspection_endpoint` and `revocation_endpoint` are included only when
+`.MapIntrospect()`/`.MapRevoke()` are called.
+
+`MapMetadata()` requires `WithIssuer()` and throws `InvalidOperationException` otherwise. When
+the issuer contains a path (for example `https://auth.example.com/tenant`), the document is also
+served at `/.well-known/oauth-authorization-server/tenant`, and other suffixes return `404`. The
+response is cacheable for five minutes.
 
 ## Requirements
 
@@ -156,20 +228,22 @@ The sample refresh tokens are one-time and bound to the client id. Reusing one r
 
 ### authorization_code
 
-Open the authorization URL in a browser:
+Open the authorization URL in a browser (the sample has PKCE enabled):
 
 ```text
-http://127.0.0.1:5199/oauth/authorize?response_type=code&client_id=client&redirect_uri=http%3A%2F%2F127.0.0.1%3A5199%2Fcallback&state=demo
+http://127.0.0.1:5199/oauth/authorize?response_type=code&client_id=client&redirect_uri=http%3A%2F%2F127.0.0.1%3A5199%2Fcallback&state=demo&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256
 ```
 
 Sign in as `alice` / `password`. The sample redirects to `/callback`, which displays
-the one-time `code` and the echoed `state`. Exchange the code at the token endpoint:
+the one-time `code` and the echoed `state`. Exchange the code at the token endpoint with the
+verifier from the PKCE test vector:
 
 ```bash
 curl -i -u client:secret \
   -d grant_type=authorization_code \
   -d code="$CODE" \
   -d redirect_uri=http://127.0.0.1:5199/callback \
+  -d code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk \
   http://127.0.0.1:5199/oauth/token
 ```
 
@@ -222,6 +296,14 @@ available only through the builder returned by `MapOAuthEndpoints()`. If the
 corresponding service is not registered, mapping them throws
 `InvalidOperationException` at startup.
 
+### metadata
+
+```bash
+curl -i http://127.0.0.1:5199/.well-known/oauth-authorization-server
+```
+
+The sample enables all optional features (resource indicators, PKCE, issuer, and metadata).
+
 ## Host setup
 
 ```csharp
@@ -233,7 +315,9 @@ using OAuth.Endpoints.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOAuthEndpointsSupport()
-    .WithResourceIndicators();
+    .WithResourceIndicators()
+    .WithPkce()
+    .WithIssuer("https://auth.example.com");
 
 builder.Services.Configure<OAuthBasicSchemeOptions>(
     OAuthBasicAuthentication.SchemeName,
@@ -255,7 +339,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapOAuthEndpoints()
    .MapIntrospect()
-   .MapRevoke();
+   .MapRevoke()
+   .MapMetadata();
 
 app.Run();
 ```
@@ -384,18 +469,21 @@ client's `AllowedGrantTypes`.
 | Grant type has no registered handler | `400` | `unsupported_grant_type` |
 | Client is not allowed to use the grant | `400` | `unauthorized_client` |
 | Invalid password, refresh token, or authorization code | `400` | `invalid_grant` |
+| PKCE verifier missing or wrong at the token endpoint | `400` | `invalid_grant` |
 | Invalid or unknown resource indicator | `400` | `invalid_target` |
 | Unsupported revocation hint or token type | `400` | `unsupported_token_type` |
 
 `/oauth/authorize` also returns OAuth errors. If the client or redirect URI is
 invalid, it responds with `400` and does not redirect. For other errors it
-redirects to the validated `redirect_uri` with `error` and the original `state`:
+redirects to the validated `redirect_uri` with `error`, the original `state`, and
+(RFC 9207) `iss` when an issuer is configured:
 
 | Situation | `error` |
 |---|---|
 | `response_type` is not `code` | `unsupported_response_type` |
 | Client may not use `authorization_code` | `unauthorized_client` |
 | User pressed Cancel | `access_denied` |
+| PKCE challenge missing, malformed, or method unsupported | `invalid_request` |
 
 A `401` response also includes `WWW-Authenticate: Basic realm="oauth"`.
 
@@ -431,7 +519,7 @@ Publishing (`.github/workflows/publish.yml`) runs when a GitHub Release is publi
 
 1. Update `<Version>` in `src/OAuth.Endpoints.csproj`.
 2. Merge the change into `main` and wait for CI.
-3. Publish a GitHub Release with a tag matching the version, for example `v2.0.0`.
+3. Publish a GitHub Release with a tag matching the version, for example `v2.1.0`.
 
 The workflow checks that the release tag matches the package version, runs the tests,
 packs the library, and pushes `.nupkg` and `.snupkg` to nuget.org using NuGet Trusted
@@ -446,15 +534,16 @@ manually (Actions → Publish → Run workflow) and pass the release tag, for ex
 
 - Only `client_secret_basic` is supported. `client_secret_post` and public clients are not implemented.
 - No `scope` handling and no consent screen.
-- No PKCE support.
+- PKCE is opt-in; when enabled, `plain` is rejected by default and `authorization_code` requires a challenge.
 - Password grant is legacy/deprecated in OAuth 2.1; it is provided for compatibility and demos.
 - Token storage, introspection, and revocation are host responsibilities. The library provides the `/oauth/introspect` and `/oauth/revoke` endpoints but does not store or validate tokens itself.
 - Revoking a self-contained JWT access token does not make the JWT invalid for consumers that only verify its signature; resource servers must consult revocation/introspection state when that matters.
-- The default `IAuthorizationCodeService` is in-memory and single-instance. Use a distributed store for multi-node deployments.
+- The default `IAuthorizationCodeService` is in-memory and single-instance. Use a distributed store for multi-node deployments. Custom stores must implement `IPkceBoundAuthorizationCodeService` when PKCE is enabled.
 - Authorization codes expire after 60 seconds and are single-use.
-- The login page is a minimal built-in HTML form; replace `ILoginPageRenderer` to customize it. Custom renderers must preserve the `resource` hidden fields when RFC 8707 support is enabled.
+- The login page is a minimal built-in HTML form; replace `ILoginPageRenderer` to customize it. Custom renderers must preserve the `resource` and PKCE hidden fields when those features are enabled.
 - `resource` is rejected for `refresh_token` by default; the host must define and verify refresh-token resource policy if it needs that behavior.
-- Endpoint paths and policy/scheme names are fixed (`/oauth/token`, `/oauth/authorize`, `/oauth/introspect`, `/oauth/revoke`, `AllowGrantType`, `RequireClient`, `OAuthBasic`).
+- RFC 8414 metadata is served only after `.MapMetadata()` and requires `WithIssuer()`; endpoint URLs are built from the issuer and the fixed `/oauth` paths.
+- Endpoint paths and policy/scheme names are fixed (`/oauth/token`, `/oauth/authorize`, `/oauth/introspect`, `/oauth/revoke`, `/.well-known/oauth-authorization-server`, `AllowGrantType`, `RequireClient`, `OAuthBasic`).
 
 ## Security notes
 

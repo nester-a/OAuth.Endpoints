@@ -87,4 +87,13 @@
   <data name="ErrorInvalidTargetDescription" xml:space="preserve">
     <value>Запрошенный ресурс недействителен, отсутствует, неизвестен или имеет неверный формат.</value>
   </data>
+  <data name="ErrorPkceChallengeRequiredDescription" xml:space="preserve">
+    <value>Требуется PKCE, поэтому запрос авторизации должен содержать code_challenge.</value>
+  </data>
+  <data name="ErrorPkceChallengeInvalidDescription" xml:space="preserve">
+    <value>Параметр code_challenge имеет неверный формат.</value>
+  </data>
+  <data name="ErrorPkceMethodUnsupportedDescription" xml:space="preserve">
+    <value>Метод code_challenge_method не поддерживается. Используйте S256.</value>
+  </data>
 </root>

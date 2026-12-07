@@ -31,6 +31,29 @@ public sealed class AuthorizationCodeRequestTests
         Assert.Null(AuthorizationCodeRequest.Bind(Form(("code", "abc"))));
     }
 
+    [Fact]
+    public void Bind_ReadsCodeVerifier()
+    {
+        var request = AuthorizationCodeRequest.Bind(Form(
+            ("code", "abc"),
+            ("redirect_uri", "https://client.example/callback"),
+            ("code_verifier", PkceTestData.Verifier)));
+
+        Assert.NotNull(request);
+        Assert.Equal(PkceTestData.Verifier, request.CodeVerifier);
+    }
+
+    [Fact]
+    public void Bind_MissingCodeVerifier_ReturnsNullVerifier()
+    {
+        var request = AuthorizationCodeRequest.Bind(Form(
+            ("code", "abc"),
+            ("redirect_uri", "https://client.example/callback")));
+
+        Assert.NotNull(request);
+        Assert.Null(request.CodeVerifier);
+    }
+
     private static FormCollection Form(params (string Key, string Value)[] values)
     {
         return new FormCollection(values.ToDictionary(

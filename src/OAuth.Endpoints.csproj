@@ -9,7 +9,7 @@
 
   <PropertyGroup>
     <PackageId>OAuth.Endpoints</PackageId>
-    <Version>2.0.0</Version>
+    <Version>2.1.0</Version>
     <NeutralLanguage>en</NeutralLanguage>
     <Title>OAuth.Endpoints</Title>
     <Description>OAuth 2.0 authorization server building blocks for ASP.NET Core minimal APIs.</Description>

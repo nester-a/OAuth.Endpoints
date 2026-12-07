@@ -52,6 +52,16 @@ public sealed class DefaultLoginPageRenderer : ILoginPageRenderer
             : $"<input type=\"hidden\" name=\"state\" value=\"{encoder.Encode(request.State)}\" />";
         var resourceInputs = string.Concat(request.Resources.Select(resource =>
             $"<input type=\"hidden\" name=\"resource\" value=\"{encoder.Encode(resource)}\" />"));
+        var pkceInputs = string.Empty;
+        if (!string.IsNullOrEmpty(request.CodeChallenge))
+        {
+            var method = string.IsNullOrEmpty(request.CodeChallengeMethod)
+                ? "S256"
+                : request.CodeChallengeMethod;
+            pkceInputs =
+                $"<input type=\"hidden\" name=\"code_challenge\" value=\"{encoder.Encode(request.CodeChallenge)}\" />" +
+                $"<input type=\"hidden\" name=\"code_challenge_method\" value=\"{encoder.Encode(method)}\" />";
+        }
 
         return $$"""
 <!DOCTYPE html>
@@ -81,6 +91,7 @@ public sealed class DefaultLoginPageRenderer : ILoginPageRenderer
   <input type="hidden" name="redirect_uri" value="{{redirectUri}}" />
   {{stateInput}}
   {{resourceInputs}}
+  {{pkceInputs}}
   <label for="username">{{username}}</label>
   <input id="username" name="username" type="text" autocomplete="username" required autofocus />
   <label for="password">{{password}}</label>

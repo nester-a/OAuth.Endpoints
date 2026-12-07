@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using OAuth.Endpoints.Security;
 
 namespace OAuth.Endpoints.Tests.Unit;
@@ -61,6 +62,60 @@ public sealed class OAuthEndpointRouteBuilderTests
         Assert.Same(routes, routes.MapIntrospect());
     }
 
+    [Fact]
+    public void MapMetadata_WithoutIssuer_Throws()
+    {
+        using var app = CreateApp();
+        var routes = app.MapOAuthEndpoints();
+
+        var exception = Assert.Throws<InvalidOperationException>(() => routes.MapMetadata());
+
+        Assert.Contains("WithIssuer", exception.Message);
+    }
+
+    [Fact]
+    public void MapMetadata_WithIssuer_MapsEndpoint()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddOAuthEndpointsSupport().WithIssuer("https://auth.example.com");
+        using var app = builder.Build();
+        var routes = app.MapOAuthEndpoints();
+
+        Assert.Same(routes, routes.MapMetadata());
+        Assert.Contains(
+            GetRoutes(routes),
+            route => route.RoutePattern.RawText == "/.well-known/oauth-authorization-server");
+    }
+
+    [Fact]
+    public void MapMetadata_WithIssuerPath_MapsSuffixEndpoint()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddOAuthEndpointsSupport().WithIssuer("https://auth.example.com/tenant");
+        using var app = builder.Build();
+        var routes = app.MapOAuthEndpoints();
+
+        routes.MapMetadata();
+
+        Assert.Contains(
+            GetRoutes(routes),
+            route => route.RoutePattern.RawText == "/.well-known/oauth-authorization-server/{**path}");
+    }
+
+    [Fact]
+    public void MapOAuthEndpoints_WithPkceAndNonPkceCodeService_Throws()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddOAuthEndpointsSupport().WithPkce();
+        builder.Services.Replace(
+            ServiceDescriptor.Singleton<IAuthorizationCodeService, NonPkceAuthorizationCodes>());
+        using var app = builder.Build();
+
+        var exception = Assert.Throws<InvalidOperationException>(() => app.MapOAuthEndpoints());
+
+        Assert.Contains(nameof(IPkceBoundAuthorizationCodeService), exception.Message);
+    }
+
     private static WebApplication CreateApp(Action<IServiceCollection>? configure = null)
     {
         var builder = WebApplication.CreateBuilder();
@@ -97,6 +152,25 @@ public sealed class OAuthEndpointRouteBuilderTests
             CancellationToken cancellationToken = default)
         {
             return Task.FromResult(true);
+        }
+    }
+
+    private sealed class NonPkceAuthorizationCodes : IAuthorizationCodeService
+    {
+        public Task<string> IssueAsync(
+            AuthorizationCodeContext context,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult("code");
+        }
+
+        public Task<System.Security.Claims.ClaimsPrincipal?> RedeemAsync(
+            string code,
+            string clientId,
+            string redirectUri,
+            CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<System.Security.Claims.ClaimsPrincipal?>(null);
         }
     }
 }

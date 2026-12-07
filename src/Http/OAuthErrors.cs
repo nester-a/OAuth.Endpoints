@@ -7,6 +7,7 @@ internal static class OAuthErrors
     private const string errorUri = "https://www.rfc-editor.org/info/rfc6749/#section-5.2";
     private const string revocationErrorUri = "https://www.rfc-editor.org/info/rfc7009/#section-2.2.1";
     private const string resourceIndicatorErrorUri = "https://www.rfc-editor.org/info/rfc8707/#section-2";
+    private const string pkceErrorUri = "https://www.rfc-editor.org/info/rfc7636/#section-4.4.1";
 
     public static OAuthError InvalidRequest => new(
         "invalid_request",
@@ -52,4 +53,19 @@ internal static class OAuthErrors
         "invalid_target",
         UiStrings.ErrorInvalidTargetDescription,
         resourceIndicatorErrorUri);
+
+    public static OAuthError PkceChallengeRequired => new(
+        "invalid_request",
+        UiStrings.ErrorPkceChallengeRequiredDescription,
+        pkceErrorUri);
+
+    public static OAuthError PkceChallengeInvalid => new(
+        "invalid_request",
+        UiStrings.ErrorPkceChallengeInvalidDescription,
+        pkceErrorUri);
+
+    public static OAuthError PkceMethodUnsupported => new(
+        "invalid_request",
+        UiStrings.ErrorPkceMethodUnsupportedDescription,
+        pkceErrorUri);
 }

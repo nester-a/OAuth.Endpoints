@@ -67,12 +67,87 @@ public sealed class InMemoryAuthorizationCodeServiceTests
         Assert.Null(await service.RedeemAsync(code, ClientId, RedirectUri));
     }
 
-    private static AuthorizationCodeContext Context()
+    [Fact]
+    public async Task RedeemWithPkce_ValidVerifier_ReturnsSubject()
+    {
+        var service = new InMemoryAuthorizationCodeService();
+        var code = await service.IssueAsync(Context(PkceTestData.Challenge, PkceTestData.Method));
+
+        var redemption = await service.RedeemWithPkceAsync(
+            code,
+            ClientId,
+            RedirectUri,
+            PkceTestData.Verifier);
+
+        Assert.Equal("alice", redemption?.Principal.Identity?.Name);
+    }
+
+    [Fact]
+    public async Task RedeemWithPkce_WrongVerifier_ReturnsNullAndConsumesCode()
+    {
+        var service = new InMemoryAuthorizationCodeService();
+        var code = await service.IssueAsync(Context(PkceTestData.Challenge, PkceTestData.Method));
+
+        var wrong = await service.RedeemWithPkceAsync(
+            code,
+            ClientId,
+            RedirectUri,
+            "wrong-verifier-wrong-verifier-wrong-verifier");
+        var retry = await service.RedeemWithPkceAsync(
+            code,
+            ClientId,
+            RedirectUri,
+            PkceTestData.Verifier);
+
+        Assert.Null(wrong);
+        Assert.Null(retry);
+    }
+
+    [Fact]
+    public async Task RedeemWithPkce_MissingVerifier_ReturnsNull()
+    {
+        var service = new InMemoryAuthorizationCodeService();
+        var code = await service.IssueAsync(Context(PkceTestData.Challenge, PkceTestData.Method));
+
+        Assert.Null(await service.RedeemWithPkceAsync(code, ClientId, RedirectUri, null));
+    }
+
+    [Fact]
+    public async Task RedeemWithResources_PkceCodeWithoutVerifier_ReturnsNull()
+    {
+        var service = new InMemoryAuthorizationCodeService();
+        var code = await service.IssueAsync(Context(PkceTestData.Challenge, PkceTestData.Method));
+
+        Assert.Null(await service.RedeemWithResourcesAsync(code, ClientId, RedirectUri));
+    }
+
+    [Fact]
+    public async Task RedeemWithPkce_CodeWithoutChallenge_IgnoresVerifier()
+    {
+        var service = new InMemoryAuthorizationCodeService();
+        var code = await service.IssueAsync(Context());
+
+        var redemption = await service.RedeemWithPkceAsync(
+            code,
+            ClientId,
+            RedirectUri,
+            PkceTestData.Verifier);
+
+        Assert.NotNull(redemption);
+    }
+
+    private static AuthorizationCodeContext Context(
+        string? codeChallenge = null,
+        string? codeChallengeMethod = null)
     {
         return new AuthorizationCodeContext(
             new ClaimsIdentity(new[] { new Claim(ClaimTypes.Name, "alice") }, "login"),
             ClientId,
-            RedirectUri);
+            RedirectUri)
+        {
+            CodeChallenge = codeChallenge,
+            CodeChallengeMethod = codeChallengeMethod,
+        };
     }
 
     private sealed class FakeTimeProvider : TimeProvider

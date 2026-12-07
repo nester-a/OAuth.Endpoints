@@ -271,6 +271,8 @@ public sealed class ResourceIndicatorTests(WebApplicationFactory<Program> factor
             ["client_id"] = ClientId,
             ["redirect_uri"] = RedirectUri,
             ["resource"] = Resource,
+            ["code_challenge"] = PkceTestData.Challenge,
+            ["code_challenge_method"] = PkceTestData.Method,
         });
 
         using var response = await client.GetAsync(url);
@@ -278,6 +280,7 @@ public sealed class ResourceIndicatorTests(WebApplicationFactory<Program> factor
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = await response.Content.ReadAsStringAsync();
         Assert.Contains($"name=\"resource\" value=\"{Resource}\"", html);
+        Assert.Contains($"name=\"code_challenge\" value=\"{PkceTestData.Challenge}\"", html);
     }
 
     [Fact]
@@ -290,6 +293,8 @@ public sealed class ResourceIndicatorTests(WebApplicationFactory<Program> factor
             ["redirect_uri"] = RedirectUri,
             ["state"] = "state-1",
             ["resource"] = "/relative",
+            ["code_challenge"] = PkceTestData.Challenge,
+            ["code_challenge_method"] = PkceTestData.Method,
         });
 
         using var response = await client.GetAsync(url);
@@ -309,6 +314,7 @@ public sealed class ResourceIndicatorTests(WebApplicationFactory<Program> factor
             ("grant_type", "authorization_code"),
             ("code", code),
             ("redirect_uri", RedirectUri),
+            ("code_verifier", PkceTestData.Verifier),
             ("resource", Resource));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -329,7 +335,8 @@ public sealed class ResourceIndicatorTests(WebApplicationFactory<Program> factor
         using var response = await PostTokenAsync(
             ("grant_type", "authorization_code"),
             ("code", code),
-            ("redirect_uri", RedirectUri));
+            ("redirect_uri", RedirectUri),
+            ("code_verifier", PkceTestData.Verifier));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var accessToken = await ReadAccessTokenAsync(response);
@@ -350,6 +357,7 @@ public sealed class ResourceIndicatorTests(WebApplicationFactory<Program> factor
             ("grant_type", "authorization_code"),
             ("code", code),
             ("redirect_uri", RedirectUri),
+            ("code_verifier", PkceTestData.Verifier),
             ("resource", "https://other.example.com/"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -366,6 +374,8 @@ public sealed class ResourceIndicatorTests(WebApplicationFactory<Program> factor
                 ("redirect_uri", RedirectUri),
                 ("state", "state-1"),
                 ("resource", resource),
+                ("code_challenge", PkceTestData.Challenge),
+                ("code_challenge_method", PkceTestData.Method),
                 ("username", "alice"),
                 ("password", "password")));
 

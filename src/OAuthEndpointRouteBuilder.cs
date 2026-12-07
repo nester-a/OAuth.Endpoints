@@ -39,6 +39,7 @@ public sealed class OAuthEndpointRouteBuilder : IEndpointRouteBuilder
         EnsureRegistered<ITokenIntrospectionService>();
         inner.MapPost("/oauth/introspect", (Delegate)IntrospectionEndpoint.HandleAsync)
             .RequireAuthorization(RequireClientRequirement.PolicyName);
+        ServiceProvider.GetRequiredService<OAuthMetadataState>().IntrospectionMapped = true;
         return this;
     }
 
@@ -51,6 +52,34 @@ public sealed class OAuthEndpointRouteBuilder : IEndpointRouteBuilder
         EnsureRegistered<ITokenRevocationService>();
         inner.MapPost("/oauth/revoke", (Delegate)RevocationEndpoint.HandleAsync)
             .RequireAuthorization(RequireClientRequirement.PolicyName);
+        ServiceProvider.GetRequiredService<OAuthMetadataState>().RevocationMapped = true;
+        return this;
+    }
+
+    /// <summary>
+    /// Maps <c>GET /.well-known/oauth-authorization-server</c> (RFC 8414).
+    /// Requires the issuer configured with <see cref="OAuthEndpointsServicesBuilder.WithIssuer"/>.
+    /// </summary>
+    /// <returns>The same builder instance.</returns>
+    /// <exception cref="InvalidOperationException">The issuer is not configured.</exception>
+    public OAuthEndpointRouteBuilder MapMetadata()
+    {
+        var issuer = ServiceProvider.GetService<IssuerProvider>();
+        if (issuer?.Issuer is null)
+        {
+            throw new InvalidOperationException(
+                "WithIssuer must be called before mapping the authorization server metadata endpoint.");
+        }
+
+        inner.MapGet("/.well-known/oauth-authorization-server", (Delegate)MetadataEndpoint.Handle)
+            .AllowAnonymous();
+
+        if (!string.IsNullOrEmpty(issuer.Path))
+        {
+            inner.MapGet("/.well-known/oauth-authorization-server/{**path}", (Delegate)MetadataEndpoint.Handle)
+                .AllowAnonymous();
+        }
+
         return this;
     }
 

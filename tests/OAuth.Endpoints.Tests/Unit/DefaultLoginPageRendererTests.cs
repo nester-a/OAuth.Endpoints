@@ -99,6 +99,27 @@ public sealed class DefaultLoginPageRendererTests
         Assert.Contains("Username", html);
     }
 
+    [Fact]
+    public async Task Render_WithPkce_RendersHiddenChallengeFields()
+    {
+        using var culture = new CultureScope("en");
+        var context = NewContext();
+
+        var request = new AuthorizationRequest("client", "https://client.example/callback", null)
+        {
+            CodeChallenge = PkceTestData.Challenge,
+            CodeChallengeMethod = PkceTestData.Method,
+        };
+
+        var result = await new DefaultLoginPageRenderer().RenderAsync(context, request, null);
+        await result.ExecuteAsync(context);
+
+        var html = await ReadBodyAsync(context);
+
+        Assert.Contains($"name=\"code_challenge\" value=\"{PkceTestData.Challenge}\"", html);
+        Assert.Contains("name=\"code_challenge_method\" value=\"S256\"", html);
+    }
+
     private static DefaultHttpContext NewContext()
     {
         var context = new DefaultHttpContext();

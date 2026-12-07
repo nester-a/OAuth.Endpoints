@@ -58,6 +58,12 @@ internal static class UiStrings
 
     public static string ErrorInvalidTargetDescription => Get(nameof(ErrorInvalidTargetDescription));
 
+    public static string ErrorPkceChallengeRequiredDescription => Get(nameof(ErrorPkceChallengeRequiredDescription));
+
+    public static string ErrorPkceChallengeInvalidDescription => Get(nameof(ErrorPkceChallengeInvalidDescription));
+
+    public static string ErrorPkceMethodUnsupportedDescription => Get(nameof(ErrorPkceMethodUnsupportedDescription));
+
     public static string Format(string name, params object?[] args)
     {
         var format = Get(name);

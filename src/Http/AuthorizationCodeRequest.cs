@@ -18,6 +18,12 @@ public sealed class AuthorizationCodeRequest : TokenRequest
     public string RedirectUri { get; set; } = string.Empty;
 
     /// <summary>
+    /// Gets or sets the RFC 7636 PKCE code verifier, or <see langword="null"/> when the token
+    /// request does not contain one.
+    /// </summary>
+    public string? CodeVerifier { get; set; }
+
+    /// <summary>
     /// Binds an <c>authorization_code</c> request from the form.
     /// </summary>
     /// <param name="form">The submitted form.</param>
@@ -34,10 +40,13 @@ public sealed class AuthorizationCodeRequest : TokenRequest
             return null;
         }
 
+        var codeVerifier = form["code_verifier"].ToString();
+
         return new AuthorizationCodeRequest
         {
             Code = code,
             RedirectUri = redirectUri,
+            CodeVerifier = string.IsNullOrEmpty(codeVerifier) ? null : codeVerifier,
         };
     }
 }

@@ -16,4 +16,14 @@ public sealed record AuthorizationRequest(
     /// Empty when resource indicators are not enabled or were not requested.
     /// </summary>
     public IReadOnlyList<string> Resources { get; init; } = [];
+
+    /// <summary>
+    /// Gets the RFC 7636 PKCE code challenge, or <see langword="null"/> when PKCE was not requested.
+    /// </summary>
+    public string? CodeChallenge { get; init; }
+
+    /// <summary>
+    /// Gets the RFC 7636 PKCE code challenge method, or <see langword="null"/> when PKCE was not requested.
+    /// </summary>
+    public string? CodeChallengeMethod { get; init; }
 }
