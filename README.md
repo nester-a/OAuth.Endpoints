@@ -423,6 +423,21 @@ dotnet test OAuth.Endpoints.sln
 
 The test project uses xUnit and `Microsoft.AspNetCore.Mvc.Testing`. Keep that package on 10.x for this `net10.0` project; 11.x targets `net11.0`.
 
+## Releasing
+
+CI (`.github/workflows/ci.yml`) builds and tests every push to `main` and every pull request.
+
+Publishing (`.github/workflows/publish.yml`) runs when a GitHub Release is published:
+
+1. Update `<Version>` in `src/OAuth.Endpoints.csproj`.
+2. Merge the change into `main` and wait for CI.
+3. Publish a GitHub Release with a tag matching the version, for example `v2.0.0`.
+
+The workflow checks that the release tag matches the package version, runs the tests,
+packs the library, and pushes `.nupkg` and `.snupkg` to nuget.org using NuGet Trusted
+Publishing (OIDC). It uses the `NUGET_USER` repository variable and the `nuget` GitHub
+environment; configure the matching policy on nuget.org.
+
 ## Current limitations
 
 - Only `client_secret_basic` is supported. `client_secret_post` and public clients are not implemented.
