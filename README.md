@@ -438,6 +438,10 @@ packs the library, and pushes `.nupkg` and `.snupkg` to nuget.org using NuGet Tr
 Publishing (OIDC). It uses the `NUGET_USER` repository variable and the `nuget` GitHub
 environment; configure the matching policy on nuget.org.
 
+To retry a failed or partial publish without recreating the release, run the workflow
+manually (Actions → Publish → Run workflow) and pass the release tag, for example
+`v2.0.0`. Existing packages are skipped with `--skip-duplicate`.
+
 ## Current limitations
 
 - Only `client_secret_basic` is supported. `client_secret_post` and public clients are not implemented.

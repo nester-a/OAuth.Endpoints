@@ -29,7 +29,7 @@
   - `Microsoft.AspNetCore.Mvc.Testing` must stay on 10.x for this `net10.0` project; 11.x targets `net11.0`.
   - `samples/.../Program.cs` has `public partial class Program { }` so tests can use `WebApplicationFactory<Program>`.
 - Package: `dotnet pack src/OAuth.Endpoints.csproj -c Release -o <dir>` produces `OAuth.Endpoints.2.0.0.nupkg`/`.snupkg` with `README.md` and `LICENSE`; the package is MIT-licensed.
-- CI: `.github/workflows/ci.yml` runs restore/build/test on pushes to `main` and pull requests. Publishing: `.github/workflows/publish.yml` runs on a published GitHub Release, requires the release tag to match `<Version>` (with an optional `v` prefix), and pushes via NuGet Trusted Publishing using the `NUGET_USER` repository variable and the `nuget` environment.
+- CI: `.github/workflows/ci.yml` runs restore/build/test on pushes to `main` and pull requests. Publishing: `.github/workflows/publish.yml` runs on a published GitHub Release or manual `workflow_dispatch` with a `tag` input, requires the release tag to match `<Version>` (with an optional `v` prefix), and pushes via NuGet Trusted Publishing using the `NUGET_USER` repository variable and the `nuget` environment. `dotnet nuget push` publishes the matching `.snupkg` automatically; do not push symbols separately.
 - Result creation lives in `OAuthResultsFactory.CreateTokenResult`, `OAuthResultsFactory.CreateIntrospectionResult`, `OAuthResultsFactory.CreateEmptyResult`, and `OAuthResultsFactory.CreteError` (the `CreteError` typo is the real API). Do not reintroduce the old `TokenResult`/`ErrorResult` types.
 
 ## How the flow is wired
