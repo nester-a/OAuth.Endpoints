@@ -79,6 +79,25 @@ public static class OAuthEndpoints
                 return OAuthResultsFactory.CreteError(OAuthErrors.InvalidRequest);
             }
 
+            var resourceIndicators = httpContext.RequestServices.GetService<ResourceIndicatorProcessor>();
+            if (resourceIndicators is not null)
+            {
+                var resourceClientId = (httpContext.User as ClientPrincipal)?.Identity?.ClientId ?? string.Empty;
+                var resourceResult = await resourceIndicators
+                    .BindAsync(form["resource"], resourceClientId, grantType, httpContext.RequestAborted)
+                    .ConfigureAwait(false);
+
+                if (!resourceResult.IsValid)
+                {
+                    logger.LogWarning(
+                        "Token request rejected: invalid resource indicator ({Reason}).",
+                        resourceResult.FailureReason);
+                    return OAuthResultsFactory.CreteError(OAuthErrors.InvalidTarget);
+                }
+
+                request.Resources = resourceResult.Resources;
+            }
+
             var result = await handler.HandleAsync(request, httpContext.RequestAborted).ConfigureAwait(false);
             var clientId = (httpContext.User as ClientPrincipal)?.Identity?.ClientId;
             var error = result.Data.TryGetValue("error", out var errorValue) ? errorValue as string : null;
@@ -117,7 +136,10 @@ public static class OAuthEndpoints
     /// Registers the services required by the OAuth endpoints.
     /// </summary>
     /// <param name="services">The service collection.</param>
-    /// <returns>The same service collection instance.</returns>
+    /// <returns>
+    /// An <see cref="OAuthEndpointsServicesBuilder"/> that can be used to enable optional features
+    /// such as RFC 8707 resource indicators.
+    /// </returns>
     /// <remarks>
     /// Registers the <c>OAuthBasic</c> authentication scheme, the <c>AllowGrantType</c> and
     /// <c>RequireClient</c> authorization policies, token-request handlers, and the default
@@ -125,7 +147,13 @@ public static class OAuthEndpoints
     /// <see cref="IClientPrincipalFactory"/>, <see cref="IAccessTokenFactory"/>, and the
     /// validators it exposes.
     /// </remarks>
-    public static IServiceCollection AddOAuthEndpointsSupport(this IServiceCollection services)
+    /// <example>
+    /// <code>
+    /// services.AddOAuthEndpointsSupport()
+    ///         .WithResourceIndicators();
+    /// </code>
+    /// </example>
+    public static OAuthEndpointsServicesBuilder AddOAuthEndpointsSupport(this IServiceCollection services)
     {
         // сперва настраиваем аутентификацию
         services.AddAuthentication(OAuthBasicAuthentication.SchemeName)
@@ -185,6 +213,6 @@ public static class OAuthEndpoints
         services.AddScoped<HandlersSet>();
 
         services.AddScoped<IClientAccessor, DefaultClientAccessor>();
-        return services;
+        return new OAuthEndpointsServicesBuilder(services);
     }
 }

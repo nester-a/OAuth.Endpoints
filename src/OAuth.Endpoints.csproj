@@ -9,7 +9,7 @@
 
   <PropertyGroup>
     <PackageId>OAuth.Endpoints</PackageId>
-    <Version>0.6.0</Version>
+    <Version>2.0.0</Version>
     <NeutralLanguage>en</NeutralLanguage>
     <Title>OAuth.Endpoints</Title>
     <Description>OAuth 2.0 authorization server building blocks for ASP.NET Core minimal APIs.</Description>
@@ -18,6 +18,8 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>oauth;oauth2;oauth2-server;aspnetcore;authentication;token</PackageTags>
+    <RepositoryUrl>https://github.com/nester-a/OAuth.Endpoints</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
     <IsPackable>true</IsPackable>
     <IncludeSymbols>true</IncludeSymbols>

@@ -11,4 +11,11 @@ namespace OAuth.Endpoints.Security;
 public sealed record AuthorizationCodeContext(
     ClaimsIdentity Subject,
     string ClientId,
-    string RedirectUri);
+    string RedirectUri)
+{
+    /// <summary>
+    /// Gets the RFC 8707 resource indicators granted with the code.
+    /// Empty when resource indicators are not enabled or were not requested.
+    /// </summary>
+    public IReadOnlyList<string> Resources { get; init; } = [];
+}

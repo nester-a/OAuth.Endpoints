@@ -4,6 +4,12 @@ A small **.NET 10** library for building an OAuth 2.0 authorization server on AS
 
 The library handles client authentication, the interactive authorization endpoint, grant-type routing, form binding, OAuth error responses, and token response serialization. Your host provides client lookup, user validation, token creation, and refresh-token storage.
 
+> **2.0.0:** `AddOAuthEndpointsSupport()` now returns `OAuthEndpointsServicesBuilder` instead of
+> `IServiceCollection`. The change is binary-breaking, so hosts must be recompiled. It is also
+> source-breaking for code that used the returned value as `IServiceCollection`: use `.Services`
+> (for example, `services.AddOAuthEndpointsSupport().Services.AddSingleton(...)`) or ignore the
+> return value. Use the builder to enable optional features such as RFC 8707 resource indicators.
+
 Optional token introspection (RFC 7662) and revocation (RFC 7009) endpoints can be mapped explicitly:
 
 ```csharp
@@ -31,6 +37,64 @@ Authorization: Basic base64(client_id + ":" + client_secret)
 
 The token endpoint accepts `application/x-www-form-urlencoded` requests and responds with JSON.
 
+## Resource indicators (RFC 8707)
+
+Resource indicators are opt-in. Enable them through the builder returned by
+`AddOAuthEndpointsSupport()`:
+
+```csharp
+builder.Services.AddOAuthEndpointsSupport()
+    .WithResourceIndicators();
+```
+
+When enabled, the token endpoint accepts the `resource` parameter for every grant type,
+and `/oauth/authorize` accepts it for the authorization-code flow. Values must be absolute
+URIs without a fragment; duplicates are removed and multiple values are allowed by default.
+Invalid values produce `400 invalid_target` (or a redirect with `invalid_target` from the
+authorization endpoint).
+
+The library validates the syntax by default. Register an `IResourceIndicatorValidator` to
+apply a client-specific allowlist:
+
+```csharp
+builder.Services.AddSingleton<IResourceIndicatorValidator, MyResourceValidator>();
+```
+
+To restrict the issued token to the requested resources, implement
+`IResourceAwareAccessTokenFactory` in addition to `IAccessTokenFactory`. It is called only
+when the request contains at least one resource:
+
+```csharp
+public sealed class MyAccessTokenFactory : IAccessTokenFactory, IResourceAwareAccessTokenFactory
+{
+    public Task<AccessTokenResponse> CreateTokenAsync(
+        ClaimsIdentity owner,
+        CancellationToken cancellationToken = default)
+        => CreateTokenAsync(owner, [], cancellationToken);
+
+    public Task<AccessTokenResponse> CreateTokenAsync(
+        ClaimsIdentity owner,
+        IReadOnlyList<string> resources,
+        CancellationToken cancellationToken = default)
+    {
+        // Use "resources" as the JWT "aud" value, or fall back to the default audience.
+    }
+}
+```
+
+`resource` is rejected for `refresh_token` by default because the library does not store
+refresh tokens and cannot verify the originally granted resources. Set
+`ResourceIndicatorOptions.RejectUnverifiedRefreshResources` to `false` only if the host
+accounts for that risk. `ResourceIndicatorOptions` also exposes `AllowMultiple` and
+`RequireResource`.
+
+For the authorization-code flow, the validated resources are carried through the login form
+and bound to the authorization code. A token request may narrow them but not widen them;
+omitting `resource` at the token endpoint reuses the resources granted with the code.
+Custom `ILoginPageRenderer` implementations must render the `resource` hidden fields, and
+custom `IAuthorizationCodeService` implementations should also implement
+`IResourceBoundAuthorizationCodeService` to preserve the granted resources.
+
 ## Requirements
 
 - .NET 10 SDK
@@ -55,6 +119,15 @@ Demo credentials:
 ```bash
 curl -i -u client:secret \
   -d grant_type=client_credentials \
+  http://127.0.0.1:5199/oauth/token
+```
+
+With resource indicators enabled, add one or more `resource` parameters:
+
+```bash
+curl -i -u client:secret \
+  -d grant_type=client_credentials \
+  -d resource=https://api.example.com/ \
   http://127.0.0.1:5199/oauth/token
 ```
 
@@ -159,7 +232,8 @@ using OAuth.Endpoints.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddOAuthEndpointsSupport();
+builder.Services.AddOAuthEndpointsSupport()
+    .WithResourceIndicators();
 
 builder.Services.Configure<OAuthBasicSchemeOptions>(
     OAuthBasicAuthentication.SchemeName,
@@ -200,7 +274,8 @@ The host is still responsible for registering the factories and validators liste
 ### Host services
 
 - **`IClientPrincipalFactory`** — looks up a client by id/secret and returns a `ClientPrincipal`. Populate `AllowedGrantTypes` with the grants that client may use. For `authorization_code`, also implement `FindByIdAsync(clientId, ct)` and populate `RedirectUris`.
-- **`IAccessTokenFactory`** — creates an `AccessTokenResponse` for a subject identity. If it returns a non-empty `RefreshToken`, the library includes it in the response.
+- **`IAccessTokenFactory`** — creates an `AccessTokenResponse` for a subject identity. If it returns a non-empty `RefreshToken`, the library includes it in the response. When resource indicators are enabled, also implement `IResourceAwareAccessTokenFactory` so the requested resources can restrict the token audience.
+- **`IResourceIndicatorValidator`** — optional. Validates and optionally narrows the `resource` values. The default implementation only checks the URI syntax.
 - **`IPasswordGrantValidator`** — validates resource-owner credentials and returns a `ClaimsPrincipal` (or `null`).
 - **`IRefreshTokenGrantValidator`** — validates a refresh token for a client id and returns the subject `ClaimsPrincipal` (or `null`). Issuance, storage, rotation, and revocation are host responsibilities.
 - **`ITokenIntrospectionService`** — returns `TokenIntrospectionResult` for an active token, or `null` when the token is unknown, expired, revoked, or belongs to another client. Required by `MapIntrospect()`.
@@ -264,7 +339,7 @@ usernames, subjects, or full redirect URIs.
 | `OAuth.Endpoints.Authentication.OAuthBasicAuthenticationHandler` | Information | client authenticated successfully / authentication failed |
 | `OAuth.Endpoints.Authorization.OAuthAuthorizationMiddlewareResultHandler` | Warning | policy failure with an OAuth error |
 | `OAuth.Endpoints.TokenEndpoint` | Information | token issued / `invalid_grant` |
-| `OAuth.Endpoints.TokenEndpoint` | Warning | malformed request, unsupported grant type, missing binder |
+| `OAuth.Endpoints.TokenEndpoint` | Warning | malformed request, unsupported grant type, missing binder, invalid resource indicator |
 | `OAuth.Endpoints.AuthorizationEndpoint` | Information | authorization code issued, login failed, user denied, missing credentials |
 | `OAuth.Endpoints.AuthorizationEndpoint` | Warning | invalid authorization request, unreadable form, missing `IUserAuthenticator` |
 | `OAuth.Endpoints.IntrospectionEndpoint` | Debug | introspection result (`active`) |
@@ -309,6 +384,7 @@ client's `AllowedGrantTypes`.
 | Grant type has no registered handler | `400` | `unsupported_grant_type` |
 | Client is not allowed to use the grant | `400` | `unauthorized_client` |
 | Invalid password, refresh token, or authorization code | `400` | `invalid_grant` |
+| Invalid or unknown resource indicator | `400` | `invalid_target` |
 | Unsupported revocation hint or token type | `400` | `unsupported_token_type` |
 
 `/oauth/authorize` also returns OAuth errors. If the client or redirect URI is
@@ -357,7 +433,8 @@ The test project uses xUnit and `Microsoft.AspNetCore.Mvc.Testing`. Keep that pa
 - Revoking a self-contained JWT access token does not make the JWT invalid for consumers that only verify its signature; resource servers must consult revocation/introspection state when that matters.
 - The default `IAuthorizationCodeService` is in-memory and single-instance. Use a distributed store for multi-node deployments.
 - Authorization codes expire after 60 seconds and are single-use.
-- The login page is a minimal built-in HTML form; replace `ILoginPageRenderer` to customize it.
+- The login page is a minimal built-in HTML form; replace `ILoginPageRenderer` to customize it. Custom renderers must preserve the `resource` hidden fields when RFC 8707 support is enabled.
+- `resource` is rejected for `refresh_token` by default; the host must define and verify refresh-token resource policy if it needs that behavior.
 - Endpoint paths and policy/scheme names are fixed (`/oauth/token`, `/oauth/authorize`, `/oauth/introspect`, `/oauth/revoke`, `AllowGrantType`, `RequireClient`, `OAuthBasic`).
 
 ## Security notes

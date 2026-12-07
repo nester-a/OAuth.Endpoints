@@ -8,7 +8,7 @@ using OAuth.Endpoints.Services;
 
 namespace OAuth.Endpoints.Sample;
 
-public sealed class JwtAccessTokenFactory : IAccessTokenFactory
+public sealed class JwtAccessTokenFactory : IAccessTokenFactory, IResourceAwareAccessTokenFactory
 {
     internal const string Issuer = "oauth-endpoints-sample";
     internal const string Audience = "oauth-endpoints-sample";
@@ -34,6 +34,14 @@ public sealed class JwtAccessTokenFactory : IAccessTokenFactory
 
     public Task<AccessTokenResponse> CreateTokenAsync(ClaimsIdentity owner, CancellationToken cancellationToken = default)
     {
+        return CreateTokenAsync(owner, [], cancellationToken);
+    }
+
+    public Task<AccessTokenResponse> CreateTokenAsync(
+        ClaimsIdentity owner,
+        IReadOnlyList<string> resources,
+        CancellationToken cancellationToken = default)
+    {
         cancellationToken.ThrowIfCancellationRequested();
 
         var subject = owner is ClientIdentity client ? client.ClientId : owner.Name ?? string.Empty;
@@ -41,15 +49,25 @@ public sealed class JwtAccessTokenFactory : IAccessTokenFactory
         var issuedAt = DateTimeOffset.UtcNow;
         var expiresAt = issuedAt.Add(Lifetime);
         var jti = Guid.NewGuid().ToString("N");
+        var audiences = resources.Count > 0
+            ? resources.ToArray()
+            : new[] { Audience };
+
+        var claims = new List<Claim>(audiences.Length + 2)
+        {
+            new(JwtRegisteredClaimNames.Sub, subject),
+            new(JwtRegisteredClaimNames.Jti, jti),
+        };
+
+        foreach (var audience in audiences)
+        {
+            claims.Add(new Claim(JwtRegisteredClaimNames.Aud, audience));
+        }
 
         var token = new JwtSecurityToken(
             issuer: Issuer,
-            audience: Audience,
-            claims: new[]
-            {
-                new Claim(JwtRegisteredClaimNames.Sub, subject),
-                new Claim(JwtRegisteredClaimNames.Jti, jti),
-            },
+            audience: null,
+            claims: claims,
             notBefore: issuedAt.UtcDateTime,
             expires: expiresAt.UtcDateTime,
             signingCredentials: SigningCredentials);
@@ -64,7 +82,7 @@ public sealed class JwtAccessTokenFactory : IAccessTokenFactory
             issuedAt,
             expiresAt,
             Issuer,
-            new[] { Audience },
+            audiences,
             jti);
 
         var refreshToken = owner is ClientIdentity

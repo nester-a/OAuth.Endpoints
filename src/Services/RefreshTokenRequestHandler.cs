@@ -54,8 +54,8 @@ public class RefreshTokenRequestHandler : ITokenRequestHandler<RefreshTokenReque
             return OAuthResultsFactory.CreteError(OAuthErrors.InvalidGrant);
         }
 
-        var token = await tokenFactory
-            .CreateTokenAsync(identity, cancellationToken)
+        var token = await ResourceAwareTokenIssuance
+            .CreateTokenAsync(tokenFactory, identity, request.Resources, cancellationToken)
             .ConfigureAwait(false);
 
         return OAuthResultsFactory.CreateTokenResult(token);

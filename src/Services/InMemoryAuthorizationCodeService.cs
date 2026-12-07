@@ -13,7 +13,7 @@ namespace OAuth.Endpoints.Services;
 /// Codes expire after 60 seconds and are consumed on first redemption. The store is not shared
 /// between processes; replace this service for multi-node deployments.
 /// </remarks>
-public sealed class InMemoryAuthorizationCodeService : IAuthorizationCodeService
+public sealed class InMemoryAuthorizationCodeService : IAuthorizationCodeService, IResourceBoundAuthorizationCodeService
 {
     private const int CleanupThreshold = 1024;
 
@@ -59,6 +59,7 @@ public sealed class InMemoryAuthorizationCodeService : IAuthorizationCodeService
             Clone(context.Subject),
             context.ClientId,
             context.RedirectUri,
+            context.Resources?.ToArray() ?? [],
             now + CodeLifetime);
 
         while (true)
@@ -78,6 +79,26 @@ public sealed class InMemoryAuthorizationCodeService : IAuthorizationCodeService
         string redirectUri,
         CancellationToken cancellationToken = default)
     {
+        var redemption = TryRedeem(code, clientId, redirectUri, cancellationToken);
+        return Task.FromResult(redemption?.Principal);
+    }
+
+    /// <inheritdoc />
+    public Task<AuthorizationCodeRedemption?> RedeemWithResourcesAsync(
+        string code,
+        string clientId,
+        string redirectUri,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(TryRedeem(code, clientId, redirectUri, cancellationToken));
+    }
+
+    private AuthorizationCodeRedemption? TryRedeem(
+        string code,
+        string clientId,
+        string redirectUri,
+        CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
 
         if (string.IsNullOrWhiteSpace(code) ||
@@ -86,10 +107,12 @@ public sealed class InMemoryAuthorizationCodeService : IAuthorizationCodeService
             !string.Equals(entry.ClientId, clientId, StringComparison.Ordinal) ||
             !string.Equals(entry.RedirectUri, redirectUri, StringComparison.Ordinal))
         {
-            return Task.FromResult<ClaimsPrincipal?>(null);
+            return null;
         }
 
-        return Task.FromResult<ClaimsPrincipal?>(new ClaimsPrincipal(Clone(entry.Subject)));
+        return new AuthorizationCodeRedemption(
+            new ClaimsPrincipal(Clone(entry.Subject)),
+            entry.Resources);
     }
 
     private void RemoveExpired(DateTimeOffset now)
@@ -116,5 +139,6 @@ public sealed class InMemoryAuthorizationCodeService : IAuthorizationCodeService
         ClaimsIdentity Subject,
         string ClientId,
         string RedirectUri,
+        IReadOnlyList<string> Resources,
         DateTimeOffset ExpiresAt);
 }
