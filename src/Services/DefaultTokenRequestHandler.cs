@@ -37,7 +37,9 @@ public class DefaultTokenRequestHandler : ITokenRequestHandler, ITokenRequestHan
             return OAuthResultsFactory.CreteError(OAuthErrors.InvalidClient);
         }
 
-        var token = await tokenFactory.CreateTokenAsync(clientAccessor.Client.Identity, cancellationToken);
+        var token = await ResourceAwareTokenIssuance
+            .CreateTokenAsync(tokenFactory, clientAccessor.Client.Identity, request.Resources, cancellationToken)
+            .ConfigureAwait(false);
 
         return OAuthResultsFactory.CreateTokenResult(token);
     }

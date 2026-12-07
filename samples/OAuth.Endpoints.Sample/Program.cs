@@ -8,7 +8,8 @@ using OAuth.Endpoints.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddOAuthEndpointsSupport();
+builder.Services.AddOAuthEndpointsSupport()
+    .WithResourceIndicators();
 builder.Services.Configure<OAuthBasicSchemeOptions>(OAuthBasicAuthentication.SchemeName, options =>
 {
     options.PrincipalAbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5);

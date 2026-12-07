@@ -1,0 +1,86 @@
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Primitives;
+
+namespace OAuth.Endpoints;
+
+/// <summary>
+/// Parses and validates RFC 8707 resource indicators for the current request.
+/// Registered only when <see cref="OAuthEndpointsServicesBuilder.WithResourceIndicators"/> is used.
+/// </summary>
+internal sealed class ResourceIndicatorProcessor
+{
+    private const string RefreshTokenGrantType = "refresh_token";
+
+    private readonly ResourceIndicatorOptions options;
+    private readonly IResourceIndicatorValidator validator;
+
+    public ResourceIndicatorProcessor(
+        IOptions<ResourceIndicatorOptions> options,
+        IResourceIndicatorValidator validator)
+    {
+        this.options = options?.Value ?? throw new ArgumentNullException(nameof(options));
+        this.validator = validator ?? throw new ArgumentNullException(nameof(validator));
+    }
+
+    public async ValueTask<ResourceIndicatorValidationResult> BindAsync(
+        StringValues values,
+        string clientId,
+        string? grantType,
+        CancellationToken cancellationToken)
+    {
+        var parsed = new List<string>(values.Count);
+        foreach (var value in values)
+        {
+            if (value is null)
+            {
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return ResourceIndicatorValidationResult.Invalid(
+                    "The resource parameter must not be empty.");
+            }
+
+            parsed.Add(value);
+        }
+
+        if (parsed.Count == 0)
+        {
+            return options.RequireResource
+                ? ResourceIndicatorValidationResult.Invalid("The resource parameter is required.")
+                : ResourceIndicatorValidationResult.Valid([]);
+        }
+
+        if (!options.AllowMultiple && parsed.Count > 1)
+        {
+            return ResourceIndicatorValidationResult.Invalid(
+                "Multiple resource parameters are not allowed.");
+        }
+
+        var resources = new List<string>(parsed.Count);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var value in parsed)
+        {
+            if (seen.Add(value))
+            {
+                resources.Add(value);
+            }
+        }
+
+        if (options.RejectUnverifiedRefreshResources &&
+            string.Equals(grantType, RefreshTokenGrantType, StringComparison.Ordinal))
+        {
+            return ResourceIndicatorValidationResult.Invalid(
+                "Resource indicators cannot be verified for the refresh_token grant.");
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return await validator
+            .ValidateAsync(
+                new ResourceIndicatorValidationContext(clientId, grantType, resources),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+}

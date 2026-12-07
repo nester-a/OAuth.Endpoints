@@ -114,6 +114,32 @@ public sealed class LoggingTests(WebApplicationFactory<Program> factory)
             entry.Message.Contains("active=True", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task InvalidResourceIndicator_LogsWarningWithoutResourceUri()
+    {
+        var logs = new CapturingLoggerProvider();
+        using var loggingFactory = CreateLoggingFactory(logs);
+        using var client = loggingFactory.CreateClient();
+
+        using var response = await PostFormAsync(
+            client,
+            "/oauth/token",
+            ("client", "secret"),
+            new Dictionary<string, string>
+            {
+                ["grant_type"] = "client_credentials",
+                ["resource"] = "https://secret.example.com/#fragment",
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains(logs.Entries, entry =>
+            entry.Level == LogLevel.Warning &&
+            entry.Category == "OAuth.Endpoints.TokenEndpoint" &&
+            entry.Message.Contains("invalid resource indicator", StringComparison.Ordinal));
+        Assert.DoesNotContain(logs.Entries, entry =>
+            entry.Message.Contains("secret.example.com", StringComparison.Ordinal));
+    }
+
     private WebApplicationFactory<Program> CreateLoggingFactory(CapturingLoggerProvider logs)
     {
         return factory.WithWebHostBuilder(builder =>

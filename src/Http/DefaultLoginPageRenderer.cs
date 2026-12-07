@@ -50,6 +50,8 @@ public sealed class DefaultLoginPageRenderer : ILoginPageRenderer
         var stateInput = request.State is null
             ? string.Empty
             : $"<input type=\"hidden\" name=\"state\" value=\"{encoder.Encode(request.State)}\" />";
+        var resourceInputs = string.Concat(request.Resources.Select(resource =>
+            $"<input type=\"hidden\" name=\"resource\" value=\"{encoder.Encode(resource)}\" />"));
 
         return $$"""
 <!DOCTYPE html>
@@ -78,6 +80,7 @@ public sealed class DefaultLoginPageRenderer : ILoginPageRenderer
   <input type="hidden" name="client_id" value="{{clientId}}" />
   <input type="hidden" name="redirect_uri" value="{{redirectUri}}" />
   {{stateInput}}
+  {{resourceInputs}}
   <label for="username">{{username}}</label>
   <input id="username" name="username" type="text" autocomplete="username" required autofocus />
   <label for="password">{{password}}</label>

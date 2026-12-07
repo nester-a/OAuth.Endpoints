@@ -84,4 +84,7 @@
   <data name="ErrorUnsupportedTokenTypeDescription" xml:space="preserve">
     <value>The authorization server does not support revocation of the presented token type.</value>
   </data>
+  <data name="ErrorInvalidTargetDescription" xml:space="preserve">
+    <value>The requested resource is invalid, missing, unknown, or malformed.</value>
+  </data>
 </root>

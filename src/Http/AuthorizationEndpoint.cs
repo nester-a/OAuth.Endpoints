@@ -21,6 +21,7 @@ internal static class AuthorizationEndpoint
         var clientFactory = services.GetRequiredService<IClientPrincipalFactory>();
         var authenticator = services.GetService<IUserAuthenticator>();
         var renderer = services.GetRequiredService<ILoginPageRenderer>();
+        var resourceIndicators = services.GetService<ResourceIndicatorProcessor>();
 
         if (authenticator is null)
         {
@@ -29,7 +30,7 @@ internal static class AuthorizationEndpoint
         }
 
         var parameters = AuthorizationParameters.FromQuery(context.Request.Query);
-        var validation = await ValidateAsync(parameters, clientFactory, context.RequestAborted)
+        var validation = await ValidateAsync(parameters, clientFactory, resourceIndicators, context.RequestAborted)
             .ConfigureAwait(false);
 
         if (validation.Request is null)
@@ -61,6 +62,7 @@ internal static class AuthorizationEndpoint
         var authenticator = services.GetService<IUserAuthenticator>();
         var renderer = services.GetRequiredService<ILoginPageRenderer>();
         var authorizationCodes = services.GetRequiredService<IAuthorizationCodeService>();
+        var resourceIndicators = services.GetService<ResourceIndicatorProcessor>();
 
         if (authenticator is null)
         {
@@ -82,7 +84,7 @@ internal static class AuthorizationEndpoint
         }
 
         var parameters = AuthorizationParameters.FromForm(form);
-        var validation = await ValidateAsync(parameters, clientFactory, context.RequestAborted)
+        var validation = await ValidateAsync(parameters, clientFactory, resourceIndicators, context.RequestAborted)
             .ConfigureAwait(false);
 
         if (validation.Request is null)
@@ -135,7 +137,10 @@ internal static class AuthorizationEndpoint
                 new AuthorizationCodeContext(
                     identity,
                     validation.Request.ClientId,
-                    validation.Request.RedirectUri),
+                    validation.Request.RedirectUri)
+                {
+                    Resources = validation.Request.Resources,
+                },
                 context.RequestAborted)
             .ConfigureAwait(false);
 
@@ -148,6 +153,7 @@ internal static class AuthorizationEndpoint
     private static async Task<ValidationResult> ValidateAsync(
         AuthorizationParameters parameters,
         IClientPrincipalFactory clientFactory,
+        ResourceIndicatorProcessor? resourceIndicators,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(parameters.ClientId) ||
@@ -182,10 +188,35 @@ internal static class AuthorizationEndpoint
                 parameters.State);
         }
 
+        IReadOnlyList<string> resources = [];
+        if (resourceIndicators is not null)
+        {
+            var resourceResult = await resourceIndicators
+                .BindAsync(
+                    parameters.Resources,
+                    parameters.ClientId,
+                    AuthorizationCodeGrantType,
+                    cancellationToken)
+                .ConfigureAwait(false);
+
+            if (!resourceResult.IsValid)
+            {
+                return ValidationResult.Redirect(
+                    OAuthErrors.InvalidTarget,
+                    parameters.RedirectUri,
+                    parameters.State);
+            }
+
+            resources = resourceResult.Resources;
+        }
+
         return ValidationResult.Success(new AuthorizationRequest(
             parameters.ClientId,
             parameters.RedirectUri,
-            parameters.State));
+            parameters.State)
+        {
+            Resources = resources,
+        });
     }
 
     private static bool IsValidRedirectUri(string redirectUri)
@@ -272,7 +303,8 @@ internal static class AuthorizationEndpoint
         string? ClientId,
         string? RedirectUri,
         string? ResponseType,
-        string? State)
+        string? State,
+        StringValues Resources)
     {
         public static AuthorizationParameters FromQuery(IQueryCollection query)
         {
@@ -280,7 +312,8 @@ internal static class AuthorizationEndpoint
                 Value(query["client_id"]),
                 Value(query["redirect_uri"]),
                 Value(query["response_type"]),
-                Value(query["state"]));
+                Value(query["state"]),
+                query["resource"]);
         }
 
         public static AuthorizationParameters FromForm(IFormCollection form)
@@ -289,7 +322,8 @@ internal static class AuthorizationEndpoint
                 Value(form["client_id"]),
                 Value(form["redirect_uri"]),
                 Value(form["response_type"]),
-                Value(form["state"]));
+                Value(form["state"]),
+                form["resource"]);
         }
 
         private static string? Value(StringValues values)

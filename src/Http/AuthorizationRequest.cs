@@ -9,4 +9,11 @@ namespace OAuth.Endpoints.Http;
 public sealed record AuthorizationRequest(
     string ClientId,
     string RedirectUri,
-    string? State);
+    string? State)
+{
+    /// <summary>
+    /// Gets the RFC 8707 resource indicators requested by the client.
+    /// Empty when resource indicators are not enabled or were not requested.
+    /// </summary>
+    public IReadOnlyList<string> Resources { get; init; } = [];
+}

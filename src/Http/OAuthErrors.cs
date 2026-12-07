@@ -6,6 +6,7 @@ internal static class OAuthErrors
 {
     private const string errorUri = "https://www.rfc-editor.org/info/rfc6749/#section-5.2";
     private const string revocationErrorUri = "https://www.rfc-editor.org/info/rfc7009/#section-2.2.1";
+    private const string resourceIndicatorErrorUri = "https://www.rfc-editor.org/info/rfc8707/#section-2";
 
     public static OAuthError InvalidRequest => new(
         "invalid_request",
@@ -46,4 +47,9 @@ internal static class OAuthErrors
         "unsupported_token_type",
         UiStrings.ErrorUnsupportedTokenTypeDescription,
         revocationErrorUri);
+
+    public static OAuthError InvalidTarget => new(
+        "invalid_target",
+        UiStrings.ErrorInvalidTargetDescription,
+        resourceIndicatorErrorUri);
 }

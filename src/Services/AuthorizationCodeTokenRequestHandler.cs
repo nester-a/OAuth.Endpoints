@@ -45,20 +45,69 @@ public class AuthorizationCodeTokenRequestHandler : ITokenRequestHandler<Authori
             return OAuthResultsFactory.CreteError(OAuthErrors.InvalidClient);
         }
 
-        var principal = await authorizationCodes
-            .RedeemAsync(request.Code, clientId, request.RedirectUri, cancellationToken)
-            .ConfigureAwait(false);
+        var redemption = await RedeemAsync(clientId, request, cancellationToken).ConfigureAwait(false);
 
-        if (principal?.Identity is not ClaimsIdentity identity)
+        if (redemption?.Principal.Identity is not ClaimsIdentity identity)
         {
             return OAuthResultsFactory.CreteError(OAuthErrors.InvalidGrant);
         }
 
-        var token = await tokenFactory
-            .CreateTokenAsync(identity, cancellationToken)
+        var resources = ResolveResources(request.Resources, redemption.Resources);
+        if (resources is null)
+        {
+            return OAuthResultsFactory.CreteError(OAuthErrors.InvalidTarget);
+        }
+
+        var token = await ResourceAwareTokenIssuance
+            .CreateTokenAsync(tokenFactory, identity, resources, cancellationToken)
             .ConfigureAwait(false);
 
         return OAuthResultsFactory.CreateTokenResult(token);
+    }
+
+    private async Task<AuthorizationCodeRedemption?> RedeemAsync(
+        string clientId,
+        AuthorizationCodeRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (authorizationCodes is IResourceBoundAuthorizationCodeService resourceBound)
+        {
+            return await resourceBound
+                .RedeemWithResourcesAsync(request.Code, clientId, request.RedirectUri, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        var principal = await authorizationCodes
+            .RedeemAsync(request.Code, clientId, request.RedirectUri, cancellationToken)
+            .ConfigureAwait(false);
+
+        return principal is null ? null : new AuthorizationCodeRedemption(principal, []);
+    }
+
+    private static IReadOnlyList<string>? ResolveResources(
+        IReadOnlyList<string> requested,
+        IReadOnlyList<string> granted)
+    {
+        if (requested.Count == 0)
+        {
+            return granted;
+        }
+
+        if (granted.Count == 0)
+        {
+            return null;
+        }
+
+        var grantedSet = new HashSet<string>(granted, StringComparer.Ordinal);
+        foreach (var resource in requested)
+        {
+            if (!grantedSet.Contains(resource))
+            {
+                return null;
+            }
+        }
+
+        return requested;
     }
 
     /// <inheritdoc />

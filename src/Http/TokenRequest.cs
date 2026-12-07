@@ -11,6 +11,12 @@ public abstract class TokenRequest
     /// Gets or sets the grant type that was used to bind the request.
     /// </summary>
     public string GrantType { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the RFC 8707 resource indicators requested by the client.
+    /// Empty when resource indicators are not enabled or were not requested.
+    /// </summary>
+    public IReadOnlyList<string> Resources { get; set; } = [];
 }
 
 /// <summary>
