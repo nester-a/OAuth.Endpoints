@@ -227,7 +227,7 @@ internal static class AuthorizationEndpoint
             if (!resourceResult.IsValid)
             {
                 return ValidationResult.Redirect(
-                    OAuthErrors.InvalidTarget,
+                    resourceResult.Error ?? OAuthErrors.InvalidTarget,
                     parameters.RedirectUri,
                     parameters.State);
             }

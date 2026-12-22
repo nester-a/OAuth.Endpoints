@@ -1,6 +1,9 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using OAuth.Endpoints.Authentication;
 using OAuth.Endpoints.Authorization;
 using OAuth.Endpoints.Http;
 using OAuth.Endpoints.Security;
@@ -38,7 +41,17 @@ public sealed class OAuthEndpointRouteBuilder : IEndpointRouteBuilder
     {
         EnsureRegistered<ITokenIntrospectionService>();
         inner.MapPost("/oauth/introspect", (Delegate)IntrospectionEndpoint.HandleAsync)
-            .RequireAuthorization(RequireClientRequirement.PolicyName);
+            .WithName(OAuthEndpointMetadata.Introspect)
+            .WithTags(OAuthEndpointMetadata.Tag)
+            .ProducesJson(
+                StatusCodes.Status200OK,
+                StatusCodes.Status400BadRequest,
+                StatusCodes.Status401Unauthorized)
+            .RequireAuthorization(new AuthorizeAttribute
+            {
+                Policy = RequireClientRequirement.PolicyName,
+                AuthenticationSchemes = OAuthBasicAuthentication.SchemeName,
+            });
         ServiceProvider.GetRequiredService<OAuthMetadataState>().IntrospectionMapped = true;
         return this;
     }
@@ -51,7 +64,15 @@ public sealed class OAuthEndpointRouteBuilder : IEndpointRouteBuilder
     {
         EnsureRegistered<ITokenRevocationService>();
         inner.MapPost("/oauth/revoke", (Delegate)RevocationEndpoint.HandleAsync)
-            .RequireAuthorization(RequireClientRequirement.PolicyName);
+            .WithName(OAuthEndpointMetadata.Revoke)
+            .WithTags(OAuthEndpointMetadata.Tag)
+            .Produces(StatusCodes.Status200OK)
+            .ProducesJson(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized)
+            .RequireAuthorization(new AuthorizeAttribute
+            {
+                Policy = RequireClientRequirement.PolicyName,
+                AuthenticationSchemes = OAuthBasicAuthentication.SchemeName,
+            });
         ServiceProvider.GetRequiredService<OAuthMetadataState>().RevocationMapped = true;
         return this;
     }
@@ -72,6 +93,9 @@ public sealed class OAuthEndpointRouteBuilder : IEndpointRouteBuilder
         }
 
         inner.MapGet("/.well-known/oauth-authorization-server", (Delegate)MetadataEndpoint.Handle)
+            .WithName(OAuthEndpointMetadata.Metadata)
+            .WithTags(OAuthEndpointMetadata.Tag)
+            .ProducesJson(StatusCodes.Status200OK)
             .AllowAnonymous();
 
         if (!string.IsNullOrEmpty(issuer.Path))

@@ -274,6 +274,137 @@ public sealed class ResourceIndicatorTests(WebApplicationFactory<Program> factor
     }
 
     [Fact]
+    public async Task RequireResourceGrantType_WithoutResource_ReturnsInvalidTarget()
+    {
+        using var required = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+                services.Configure<ResourceIndicatorOptions>(options =>
+                    options.RequireResourceGrantTypes.Add("client_credentials")));
+        });
+        using var requiredClient = required.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+        {
+            Content = Form(("grant_type", "client_credentials")),
+        };
+        request.Headers.Authorization = Basic();
+
+        using var response = await requiredClient.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_target", await ReadErrorAsync(response));
+    }
+
+    [Fact]
+    public async Task RequireResourceGrantType_OtherGrantWithoutResource_Succeeds()
+    {
+        using var required = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+                services.Configure<ResourceIndicatorOptions>(options =>
+                    options.RequireResourceGrantTypes.Add("client_credentials")));
+        });
+        using var requiredClient = required.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+        {
+            Content = Form(
+                ("grant_type", "password"),
+                ("username", "alice"),
+                ("password", "password")),
+        };
+        request.Headers.Authorization = Basic();
+
+        using var response = await requiredClient.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RejectResourceGrantType_WithResource_ReturnsInvalidRequest()
+    {
+        using var rejecting = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+                services.Configure<ResourceIndicatorOptions>(options =>
+                    options.RejectResourceGrantTypes.Add("password")));
+        });
+        using var rejectingClient = rejecting.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+        {
+            Content = Form(
+                ("grant_type", "password"),
+                ("username", "alice"),
+                ("password", "password"),
+                ("resource", Resource)),
+        };
+        request.Headers.Authorization = Basic();
+
+        using var response = await rejectingClient.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_request", await ReadErrorAsync(response));
+    }
+
+    [Fact]
+    public async Task RejectResourceGrantType_WithEmptyResource_Succeeds()
+    {
+        using var rejecting = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+                services.Configure<ResourceIndicatorOptions>(options =>
+                    options.RejectResourceGrantTypes.Add("password")));
+        });
+        using var rejectingClient = rejecting.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+        {
+            Content = Form(
+                ("grant_type", "password"),
+                ("username", "alice"),
+                ("password", "password"),
+                ("resource", string.Empty)),
+        };
+        request.Headers.Authorization = Basic();
+
+        using var response = await rejectingClient.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RejectResourceGrantType_TakesPrecedenceOverRequire()
+    {
+        using var rejecting = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+                services.Configure<ResourceIndicatorOptions>(options =>
+                {
+                    options.RequireResourceGrantTypes.Add("password");
+                    options.RejectResourceGrantTypes.Add("password");
+                }));
+        });
+        using var rejectingClient = rejecting.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+        {
+            Content = Form(
+                ("grant_type", "password"),
+                ("username", "alice"),
+                ("password", "password"),
+                ("resource", Resource)),
+        };
+        request.Headers.Authorization = Basic();
+
+        using var response = await rejectingClient.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_request", await ReadErrorAsync(response));
+    }
+
+    [Fact]
     public async Task ResourceIndicatorValidator_RejectsResource_ReturnsInvalidTarget()
     {
         using var rejecting = factory.WithWebHostBuilder(builder =>

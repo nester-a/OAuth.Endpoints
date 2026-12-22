@@ -1,3 +1,5 @@
+using OAuth.Endpoints.Http;
+
 namespace OAuth.Endpoints;
 
 /// <summary>
@@ -8,10 +10,12 @@ public sealed record ResourceIndicatorValidationResult
     private ResourceIndicatorValidationResult(
         bool isValid,
         IReadOnlyList<string> resources,
+        OAuthError? error,
         string? failureReason)
     {
         IsValid = isValid;
         Resources = resources;
+        Error = error;
         FailureReason = failureReason;
     }
 
@@ -27,6 +31,13 @@ public sealed record ResourceIndicatorValidationResult
     public IReadOnlyList<string> Resources { get; }
 
     /// <summary>
+    /// Gets the OAuth error code to return to the client when <see cref="IsValid"/> is
+    /// <see langword="false"/>. When <see langword="null"/>, the endpoints use
+    /// <c>invalid_target</c>.
+    /// </summary>
+    public OAuthError? Error { get; }
+
+    /// <summary>
     /// Gets a human-readable reason for a rejection. This value is used for logging only and is
     /// never sent to the client.
     /// </summary>
@@ -40,17 +51,31 @@ public sealed record ResourceIndicatorValidationResult
     public static ResourceIndicatorValidationResult Valid(IReadOnlyList<string> resources)
     {
         ArgumentNullException.ThrowIfNull(resources);
-        return new ResourceIndicatorValidationResult(true, resources, null);
+        return new ResourceIndicatorValidationResult(true, resources, null, null);
     }
 
     /// <summary>
-    /// Creates a failed validation result.
+    /// Creates a failed validation result that is reported to the client as
+    /// <c>invalid_target</c>.
     /// </summary>
     /// <param name="failureReason">The reason for the rejection, used for logging.</param>
     /// <returns>An invalid result.</returns>
     public static ResourceIndicatorValidationResult Invalid(string failureReason)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(failureReason);
-        return new ResourceIndicatorValidationResult(false, [], failureReason);
+        return new ResourceIndicatorValidationResult(false, [], null, failureReason);
+    }
+
+    /// <summary>
+    /// Creates a failed validation result with an explicit OAuth error code.
+    /// </summary>
+    /// <param name="error">The OAuth error code to return to the client.</param>
+    /// <param name="failureReason">The reason for the rejection, used for logging.</param>
+    /// <returns>An invalid result.</returns>
+    public static ResourceIndicatorValidationResult Invalid(OAuthError error, string failureReason)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        ArgumentException.ThrowIfNullOrWhiteSpace(failureReason);
+        return new ResourceIndicatorValidationResult(false, [], error, failureReason);
     }
 }
