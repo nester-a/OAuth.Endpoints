@@ -421,8 +421,8 @@ A custom `IAuthorizationCodeService` must enforce single use, expiry, and bindin
 
 The login page and HTML error pages use embedded resources:
 
-- `src/Resources/UiStrings.resx` — neutral English;
-- `src/Resources/UiStrings.ru.resx` — Russian.
+- `src/OAuth.Endpoints/Resources/UiStrings.resx` — neutral English;
+- `src/OAuth.Endpoints/Resources/UiStrings.ru.resx` — Russian.
 
 OAuth `error` codes are stable and never translated. `error_description` follows
 `CultureInfo.CurrentUICulture`, so it is localized in both token responses and
@@ -593,7 +593,7 @@ CI (`.github/workflows/ci.yml`) builds and tests every push to `main` and every 
 
 Publishing (`.github/workflows/publish.yml`) runs when a GitHub Release is published:
 
-1. Update `<Version>` in `src/OAuth.Endpoints.csproj` and in
+1. Update `<Version>` in `src/OAuth.Endpoints/OAuth.Endpoints.csproj` and in
    `src/OAuth.Endpoints.OpenApi/OAuth.Endpoints.OpenApi.csproj` — both must match the tag.
 2. Merge the change into `main` and wait for CI.
 3. Publish a GitHub Release with a tag matching the version, for example `v2.2.0`.

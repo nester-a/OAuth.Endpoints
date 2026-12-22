@@ -6,6 +6,10 @@ using OAuth.Endpoints.Authentication;
 using OAuth.Endpoints.OpenApi;
 using Swashbuckle.AspNetCore.Swagger;
 
+// Microsoft.OpenApi exposes incomplete nullability annotations for collections such as
+// OpenApiDocument.Paths / OpenApiPathItem.Operations, which produces CS8602 noise in tests.
+#nullable disable
+
 namespace OAuth.Endpoints.OpenApi.Tests;
 
 public sealed class SwaggerDocumentTests
