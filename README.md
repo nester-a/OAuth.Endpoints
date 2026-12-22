@@ -13,6 +13,12 @@ The library handles client authentication, the interactive authorization endpoin
 > **2.1.0:** adds opt-in PKCE (RFC 7636), the RFC 9207 `iss` authorization response parameter, and
 > RFC 8414 authorization server metadata. All three are opt-in, so existing hosts keep their
 > behavior until they enable them.
+>
+> **2.2.0:** empty `resource` form values are ignored; resource indicators can be required or
+> rejected per grant type; all endpoints carry OpenAPI metadata (tag, operation ids, status
+> codes, the `OAuthBasic` security scheme); a companion `OAuth.Endpoints.OpenApi` package adds
+> full Swashbuckle descriptions; `AddOAuthEndpointsLocalization()` registers the `en`/`ru`
+> cultures for the UI resources.
 
 Optional token introspection (RFC 7662) and revocation (RFC 7009) endpoints can be mapped explicitly:
 
@@ -94,6 +100,32 @@ refresh tokens and cannot verify the originally granted resources. Set
 `ResourceIndicatorOptions.RejectUnverifiedRefreshResources` to `false` only if the host
 accounts for that risk. `ResourceIndicatorOptions` also exposes `AllowMultiple` and
 `RequireResource`.
+
+Empty and whitespace-only `resource` values are ignored: clients that always send optional
+form fields (Swagger UI, many HTTP clients) send `resource=`, and such values are not
+treated as resource indicators.
+
+Resource handling can be tuned per grant type:
+
+```csharp
+builder.Services.Configure<ResourceIndicatorOptions>(options =>
+{
+    // client_credentials must present exactly one resource
+    options.RequireResourceGrantTypes.Add("client_credentials");
+    options.AllowMultiple = false;
+
+    // password, refresh_token, and authorization_code do not support resource at all;
+    // a non-empty resource is rejected with invalid_request, empty values are ignored
+    options.RejectResourceGrantTypes.Add("password");
+    options.RejectResourceGrantTypes.Add("refresh_token");
+    options.RejectResourceGrantTypes.Add("authorization_code");
+});
+```
+
+Grant-specific `RequireResourceGrantTypes` overrides the global `RequireResource`; a grant
+listed in `RejectResourceGrantTypes` takes precedence over both and over
+`RejectUnverifiedRefreshResources`. Rejection for an unsupported grant produces
+`invalid_request`; other resource errors produce `invalid_target`.
 
 For the authorization-code flow, the validated resources are carried through the login form
 and bound to the authorization code. A token request may narrow them but not widen them;
@@ -302,7 +334,10 @@ corresponding service is not registered, mapping them throws
 curl -i http://127.0.0.1:5199/.well-known/oauth-authorization-server
 ```
 
-The sample enables all optional features (resource indicators, PKCE, issuer, and metadata).
+The sample enables all optional features (resource indicators, PKCE, issuer, and metadata)
+and serves a Swagger UI at `/swagger` with the descriptions from `OAuth.Endpoints.OpenApi`.
+Request localization is enabled with the `en`/`ru` cultures; `Accept-Language: ru` (or
+`?culture=ru`) switches the login page and error descriptions to Russian.
 
 ## Host setup
 
@@ -393,7 +428,20 @@ OAuth `error` codes are stable and never translated. `error_description` follows
 `CultureInfo.CurrentUICulture`, so it is localized in both token responses and
 authorization redirects.
 
-The library reads the current UI culture; the host configures request localization:
+The library reads the current UI culture; the host configures request localization.
+The library provides a helper that registers the supported `en`/`ru` cultures:
+
+```csharp
+using OAuth.Endpoints.Localization;
+
+builder.Services.AddOAuthEndpointsLocalization(defaultCulture: "ru");
+...
+app.UseRequestLocalization();
+```
+
+The default culture is `en`; pass the `defaultCulture` argument to change it. An
+optional `configure` callback runs after the library cultures are added, so the host
+can add more cultures or override the defaults. The equivalent manual setup:
 
 ```csharp
 using System.Globalization;
@@ -411,6 +459,31 @@ app.UseRequestLocalization(new RequestLocalizationOptions
 This enables `Accept-Language`, the `culture`/`ui-culture` query parameters, and
 the culture cookie. The library does not add its own middleware. To add another
 language, add `UiStrings.<culture>.resx` next to the existing resource files.
+
+## OpenAPI / Swashbuckle
+
+All endpoints mapped by the library carry OpenAPI metadata: the `OAuth` tag, stable
+operation ids (`OAuthToken`, `OAuthAuthorizeGet`, `OAuthAuthorizePost`,
+`OAuthIntrospect`, `OAuthRevoke`, `OAuthMetadata`), response status codes, and the
+`OAuthBasic` authentication scheme on the endpoints that require client authentication.
+This metadata removes empty tag groups and enables security requirements without host
+filters.
+
+The companion package `OAuth.Endpoints.OpenApi` adds the full Swashbuckle description —
+form-urlencoded request bodies, RFC 6749/7662/7009 response schemas, the `WWW-Authenticate`
+header, and the `OAuthBasic` HTTP Basic security scheme:
+
+```csharp
+using OAuth.Endpoints.OpenApi;
+
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options => options.AddOAuthEndpoints());
+...
+app.UseSwagger();
+app.UseSwaggerUI();
+```
+
+The package depends on `Swashbuckle.AspNetCore` 11.x and targets .NET 10.
 
 ## Logging
 
@@ -471,6 +544,7 @@ client's `AllowedGrantTypes`.
 | Invalid password, refresh token, or authorization code | `400` | `invalid_grant` |
 | PKCE verifier missing or wrong at the token endpoint | `400` | `invalid_grant` |
 | Invalid or unknown resource indicator | `400` | `invalid_target` |
+| `resource` for a grant listed in `RejectResourceGrantTypes` | `400` | `invalid_request` |
 | Unsupported revocation hint or token type | `400` | `unsupported_token_type` |
 
 `/oauth/authorize` also returns OAuth errors. If the client or redirect URI is
@@ -497,9 +571,11 @@ Pragma: no-cache
 ## Project layout
 
 ```text
-src/OAuth.Endpoints/            library
-samples/OAuth.Endpoints.Sample/ runnable demo host
-tests/OAuth.Endpoints.Tests/    xUnit unit and integration tests
+src/OAuth.Endpoints/                  core library
+src/OAuth.Endpoints.OpenApi/          Swashbuckle descriptions (OAuth.Endpoints.OpenApi)
+samples/OAuth.Endpoints.Sample/       runnable demo host
+tests/OAuth.Endpoints.Tests/          xUnit unit and integration tests
+tests/OAuth.Endpoints.OpenApi.Tests/  Swashbuckle document generation tests
 ```
 
 ## Build and test
@@ -517,14 +593,16 @@ CI (`.github/workflows/ci.yml`) builds and tests every push to `main` and every 
 
 Publishing (`.github/workflows/publish.yml`) runs when a GitHub Release is published:
 
-1. Update `<Version>` in `src/OAuth.Endpoints.csproj`.
+1. Update `<Version>` in `src/OAuth.Endpoints.csproj` and in
+   `src/OAuth.Endpoints.OpenApi/OAuth.Endpoints.OpenApi.csproj` — both must match the tag.
 2. Merge the change into `main` and wait for CI.
-3. Publish a GitHub Release with a tag matching the version, for example `v2.1.0`.
+3. Publish a GitHub Release with a tag matching the version, for example `v2.2.0`.
 
-The workflow checks that the release tag matches the package version, runs the tests,
-packs the library, and pushes `.nupkg` and `.snupkg` to nuget.org using NuGet Trusted
-Publishing (OIDC). It uses the `NUGET_USER` repository variable and the `nuget` GitHub
-environment; configure the matching policy on nuget.org.
+The workflow checks that the release tag matches both package versions, runs the tests,
+packs the library and the `OAuth.Endpoints.OpenApi` companion, and pushes the `.nupkg`
+and `.snupkg` files to nuget.org using NuGet Trusted Publishing (OIDC). It uses the
+`NUGET_USER` repository variable and the `nuget` GitHub environment; configure the
+matching policy on nuget.org.
 
 To retry a failed or partial publish without recreating the release, run the workflow
 manually (Actions → Publish → Run workflow) and pass the release tag, for example

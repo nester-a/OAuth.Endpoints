@@ -1,7 +1,7 @@
-using System.Globalization;
-using Microsoft.AspNetCore.Localization;
 using OAuth.Endpoints;
 using OAuth.Endpoints.Authentication;
+using OAuth.Endpoints.Localization;
+using OAuth.Endpoints.OpenApi;
 using OAuth.Endpoints.Sample;
 using OAuth.Endpoints.Security;
 using OAuth.Endpoints.Services;
@@ -34,15 +34,13 @@ builder.Services.AddSingleton<IPasswordGrantValidator>(
 builder.Services.AddSingleton<IUserAuthenticator>(
     services => services.GetRequiredService<InMemoryPasswordGrantValidator>());
 
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options => options.AddOAuthEndpoints());
+builder.Services.AddOAuthEndpointsLocalization();
+
 var app = builder.Build();
 
-var supportedCultures = new[] { new CultureInfo("en"), new CultureInfo("ru") };
-app.UseRequestLocalization(new RequestLocalizationOptions
-{
-    DefaultRequestCulture = new RequestCulture("en"),
-    SupportedCultures = supportedCultures,
-    SupportedUICultures = supportedCultures,
-});
+app.UseRequestLocalization();
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -50,6 +48,9 @@ app.MapOAuthEndpoints()
     .MapIntrospect()
     .MapRevoke()
     .MapMetadata();
+
+app.UseSwagger();
+app.UseSwaggerUI();
 
 app.MapGet("/callback", (string? code, string? state, string? error) =>
 {
