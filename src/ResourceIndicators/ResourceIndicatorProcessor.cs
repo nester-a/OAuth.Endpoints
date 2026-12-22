@@ -31,15 +31,11 @@ internal sealed class ResourceIndicatorProcessor
         var parsed = new List<string>(values.Count);
         foreach (var value in values)
         {
-            if (value is null)
+            // Empty and whitespace-only values are sent by Swagger UI and many HTTP clients
+            // for optional form fields; they are not considered resource indicators.
+            if (value is null || string.IsNullOrWhiteSpace(value))
             {
                 continue;
-            }
-
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return ResourceIndicatorValidationResult.Invalid(
-                    "The resource parameter must not be empty.");
             }
 
             parsed.Add(value);

@@ -203,14 +203,74 @@ public sealed class ResourceIndicatorTests(WebApplicationFactory<Program> factor
     }
 
     [Fact]
-    public async Task EmptyResource_ReturnsInvalidTarget()
+    public async Task EmptyResource_IsIgnored()
     {
         using var response = await PostTokenAsync(
             ("grant_type", "client_credentials"),
             ("resource", string.Empty));
 
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var accessToken = await ReadAccessTokenAsync(response);
+
+        using var introspection = await IntrospectAsync(accessToken);
+        var audience = introspection.RootElement.GetProperty("aud").EnumerateArray()
+            .Select(value => value.GetString())
+            .ToArray();
+        Assert.Equal(new[] { "oauth-endpoints-sample" }, audience);
+    }
+
+    [Fact]
+    public async Task WhitespaceResource_IsIgnored()
+    {
+        using var response = await PostTokenAsync(
+            ("grant_type", "password"),
+            ("username", "alice"),
+            ("password", "password"),
+            ("resource", "   "));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task EmptyResource_WithRequireResource_ReturnsInvalidTarget()
+    {
+        using var required = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+                services.Configure<ResourceIndicatorOptions>(options => options.RequireResource = true));
+        });
+        using var requiredClient = required.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+        {
+            Content = Form(
+                ("grant_type", "client_credentials"),
+                ("resource", string.Empty)),
+        };
+        request.Headers.Authorization = Basic();
+
+        using var response = await requiredClient.SendAsync(request);
+
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("invalid_target", await ReadErrorAsync(response));
+    }
+
+    [Fact]
+    public async Task MixedEmptyAndValidResource_OnlyValidIsProcessed()
+    {
+        using var response = await PostTokenAsync(
+            ("grant_type", "client_credentials"),
+            ("resource", string.Empty),
+            ("resource", Resource));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var accessToken = await ReadAccessTokenAsync(response);
+
+        using var introspection = await IntrospectAsync(accessToken);
+        var audience = introspection.RootElement.GetProperty("aud").EnumerateArray()
+            .Select(value => value.GetString())
+            .ToArray();
+        Assert.Equal(new[] { Resource }, audience);
     }
 
     [Fact]
