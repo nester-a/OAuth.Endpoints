@@ -20,7 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\OAuth.Endpoints.csproj" />
+    <ProjectReference Include="..\..\src\OAuth.Endpoints\OAuth.Endpoints.csproj" />
     <ProjectReference Include="..\..\samples\OAuth.Endpoints.Sample\OAuth.Endpoints.Sample.csproj" />
   </ItemGroup>
 

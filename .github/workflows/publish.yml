@@ -42,7 +42,7 @@ jobs:
           set -euo pipefail
           tag="${RELEASE_TAG#v}"
           for project in \
-            src/OAuth.Endpoints.csproj \
+            src/OAuth.Endpoints/OAuth.Endpoints.csproj \
             src/OAuth.Endpoints.OpenApi/OAuth.Endpoints.OpenApi.csproj; do
             version=$(dotnet msbuild "$project" -getProperty:Version -nologo)
             if [ "$tag" != "$version" ]; then
@@ -65,7 +65,7 @@ jobs:
         run: |
           set -euo pipefail
           for project in \
-            src/OAuth.Endpoints.csproj \
+            src/OAuth.Endpoints/OAuth.Endpoints.csproj \
             src/OAuth.Endpoints.OpenApi/OAuth.Endpoints.OpenApi.csproj; do
             dotnet pack "$project" -c Release --no-build -o artifacts
           done

@@ -33,7 +33,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\OAuth.Endpoints.csproj" />
+    <ProjectReference Include="..\OAuth.Endpoints\OAuth.Endpoints.csproj" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerGen" Version="11.0.1" />
   </ItemGroup>
 
