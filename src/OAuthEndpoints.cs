@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using OAuth.Endpoints.Authentication;
@@ -39,11 +40,19 @@ public static class OAuthEndpoints
     public static OAuthEndpointRouteBuilder MapOAuthEndpoints(this IEndpointRouteBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        EnsurePkceSupported(builder.ServiceProvider);
 
-        var oauth = builder.MapGroup("/oauth");
+        var oauth = builder.MapGroup("/oauth").WithTags(OAuthEndpointMetadata.Tag);
 
-        oauth.MapGet("/authorize", (Delegate)AuthorizationEndpoint.HandleGetAsync).AllowAnonymous();
-        oauth.MapPost("/authorize", (Delegate)AuthorizationEndpoint.HandlePostAsync).AllowAnonymous();
+        oauth.MapGet("/authorize", (Delegate)AuthorizationEndpoint.HandleGetAsync)
+            .WithName(OAuthEndpointMetadata.AuthorizeGet)
+            .ProducesHtml(StatusCodes.Status200OK, StatusCodes.Status400BadRequest)
+            .AllowAnonymous();
+        oauth.MapPost("/authorize", (Delegate)AuthorizationEndpoint.HandlePostAsync)
+            .WithName(OAuthEndpointMetadata.AuthorizePost)
+            .ProducesHtml(StatusCodes.Status200OK, StatusCodes.Status400BadRequest)
+            .WithMetadata(new ProducesResponseTypeMetadata(StatusCodes.Status302Found, null, []))
+            .AllowAnonymous();
 
         oauth.MapPost("/token", async (HttpContext httpContext, TokenRequestRegistry tokenRequests, HandlersSet handlersSet, ILoggerFactory loggerFactory) =>
         {
@@ -92,7 +101,8 @@ public static class OAuthEndpoints
                     logger.LogWarning(
                         "Token request rejected: invalid resource indicator ({Reason}).",
                         resourceResult.FailureReason);
-                    return OAuthResultsFactory.CreteError(OAuthErrors.InvalidTarget);
+                    return OAuthResultsFactory.CreteError(
+                        resourceResult.Error ?? OAuthErrors.InvalidTarget);
                 }
 
                 request.Resources = resourceResult.Resources;
@@ -127,9 +137,37 @@ public static class OAuthEndpoints
             }
 
             return result;
-        }).RequireAuthorization(new AuthorizeAttribute() { Policy = AllowGrantTypeRequirement.PolicyName });
+        })
+            .WithName(OAuthEndpointMetadata.Token)
+            .ProducesJson(
+                StatusCodes.Status200OK,
+                StatusCodes.Status400BadRequest,
+                StatusCodes.Status401Unauthorized)
+            .RequireAuthorization(new AuthorizeAttribute()
+            {
+                Policy = AllowGrantTypeRequirement.PolicyName,
+                AuthenticationSchemes = OAuthBasicAuthentication.SchemeName,
+            });
 
         return new OAuthEndpointRouteBuilder(builder);
+    }
+
+    private static void EnsurePkceSupported(IServiceProvider serviceProvider)
+    {
+        var isService = serviceProvider.GetService<IServiceProviderIsService>();
+        if (isService?.IsService(typeof(PkceProcessor)) != true)
+        {
+            return;
+        }
+
+        using var scope = serviceProvider.CreateScope();
+        var authorizationCodes = scope.ServiceProvider.GetService<IAuthorizationCodeService>();
+        if (authorizationCodes is not IPkceBoundAuthorizationCodeService)
+        {
+            throw new InvalidOperationException(
+                "PKCE is enabled, but the registered IAuthorizationCodeService does not implement " +
+                "IPkceBoundAuthorizationCodeService. Implement the interface or disable PKCE.");
+        }
     }
 
     /// <summary>
@@ -198,6 +236,8 @@ public static class OAuthEndpoints
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
         services.TryAddSingleton<IAuthorizationCodeService, InMemoryAuthorizationCodeService>();
         services.TryAddSingleton<ILoginPageRenderer, DefaultLoginPageRenderer>();
+        services.TryAddSingleton<IssuerProvider>();
+        services.TryAddSingleton<OAuthMetadataState>();
 
         services.AddSingleton<TokenRequestRegistry>(provider =>
         {

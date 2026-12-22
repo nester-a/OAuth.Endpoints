@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
+using OAuth.Endpoints.Http;
 
 namespace OAuth.Endpoints;
 
@@ -31,15 +32,11 @@ internal sealed class ResourceIndicatorProcessor
         var parsed = new List<string>(values.Count);
         foreach (var value in values)
         {
-            if (value is null)
+            // Empty and whitespace-only values are sent by Swagger UI and many HTTP clients
+            // for optional form fields; they are not considered resource indicators.
+            if (value is null || string.IsNullOrWhiteSpace(value))
             {
                 continue;
-            }
-
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return ResourceIndicatorValidationResult.Invalid(
-                    "The resource parameter must not be empty.");
             }
 
             parsed.Add(value);
@@ -47,9 +44,18 @@ internal sealed class ResourceIndicatorProcessor
 
         if (parsed.Count == 0)
         {
-            return options.RequireResource
+            var required = options.RequireResource ||
+                (grantType is not null && options.RequireResourceGrantTypes.Contains(grantType));
+            return required
                 ? ResourceIndicatorValidationResult.Invalid("The resource parameter is required.")
                 : ResourceIndicatorValidationResult.Valid([]);
+        }
+
+        if (grantType is not null && options.RejectResourceGrantTypes.Contains(grantType))
+        {
+            return ResourceIndicatorValidationResult.Invalid(
+                OAuthErrors.InvalidRequest,
+                $"The resource parameter is not supported for the '{grantType}' grant.");
         }
 
         if (!options.AllowMultiple && parsed.Count > 1)

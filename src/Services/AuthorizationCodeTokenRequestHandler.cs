@@ -7,6 +7,11 @@ namespace OAuth.Endpoints.Services;
 /// <summary>
 /// Handles the <c>authorization_code</c> grant.
 /// </summary>
+/// <remarks>
+/// When the registered <see cref="IAuthorizationCodeService"/> implements
+/// <see cref="IPkceBoundAuthorizationCodeService"/>, the request <c>code_verifier</c> is passed to
+/// the service and a mismatch produces <c>invalid_grant</c>.
+/// </remarks>
 public class AuthorizationCodeTokenRequestHandler : ITokenRequestHandler<AuthorizationCodeRequest>
 {
     private readonly IAuthorizationCodeService authorizationCodes;
@@ -70,6 +75,18 @@ public class AuthorizationCodeTokenRequestHandler : ITokenRequestHandler<Authori
         AuthorizationCodeRequest request,
         CancellationToken cancellationToken)
     {
+        if (authorizationCodes is IPkceBoundAuthorizationCodeService pkceBound)
+        {
+            return await pkceBound
+                .RedeemWithPkceAsync(
+                    request.Code,
+                    clientId,
+                    request.RedirectUri,
+                    request.CodeVerifier,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         if (authorizationCodes is IResourceBoundAuthorizationCodeService resourceBound)
         {
             return await resourceBound

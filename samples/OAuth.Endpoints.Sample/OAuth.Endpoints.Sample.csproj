@@ -9,6 +9,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/OAuth.Endpoints.csproj" />
+    <ProjectReference Include="../../src/OAuth.Endpoints.OpenApi/OAuth.Endpoints.OpenApi.csproj" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
   </ItemGroup>
 

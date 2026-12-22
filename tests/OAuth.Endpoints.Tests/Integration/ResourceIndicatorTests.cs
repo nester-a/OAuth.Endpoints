@@ -203,14 +203,205 @@ public sealed class ResourceIndicatorTests(WebApplicationFactory<Program> factor
     }
 
     [Fact]
-    public async Task EmptyResource_ReturnsInvalidTarget()
+    public async Task EmptyResource_IsIgnored()
     {
         using var response = await PostTokenAsync(
             ("grant_type", "client_credentials"),
             ("resource", string.Empty));
 
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var accessToken = await ReadAccessTokenAsync(response);
+
+        using var introspection = await IntrospectAsync(accessToken);
+        var audience = introspection.RootElement.GetProperty("aud").EnumerateArray()
+            .Select(value => value.GetString())
+            .ToArray();
+        Assert.Equal(new[] { "oauth-endpoints-sample" }, audience);
+    }
+
+    [Fact]
+    public async Task WhitespaceResource_IsIgnored()
+    {
+        using var response = await PostTokenAsync(
+            ("grant_type", "password"),
+            ("username", "alice"),
+            ("password", "password"),
+            ("resource", "   "));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task EmptyResource_WithRequireResource_ReturnsInvalidTarget()
+    {
+        using var required = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+                services.Configure<ResourceIndicatorOptions>(options => options.RequireResource = true));
+        });
+        using var requiredClient = required.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+        {
+            Content = Form(
+                ("grant_type", "client_credentials"),
+                ("resource", string.Empty)),
+        };
+        request.Headers.Authorization = Basic();
+
+        using var response = await requiredClient.SendAsync(request);
+
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("invalid_target", await ReadErrorAsync(response));
+    }
+
+    [Fact]
+    public async Task MixedEmptyAndValidResource_OnlyValidIsProcessed()
+    {
+        using var response = await PostTokenAsync(
+            ("grant_type", "client_credentials"),
+            ("resource", string.Empty),
+            ("resource", Resource));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var accessToken = await ReadAccessTokenAsync(response);
+
+        using var introspection = await IntrospectAsync(accessToken);
+        var audience = introspection.RootElement.GetProperty("aud").EnumerateArray()
+            .Select(value => value.GetString())
+            .ToArray();
+        Assert.Equal(new[] { Resource }, audience);
+    }
+
+    [Fact]
+    public async Task RequireResourceGrantType_WithoutResource_ReturnsInvalidTarget()
+    {
+        using var required = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+                services.Configure<ResourceIndicatorOptions>(options =>
+                    options.RequireResourceGrantTypes.Add("client_credentials")));
+        });
+        using var requiredClient = required.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+        {
+            Content = Form(("grant_type", "client_credentials")),
+        };
+        request.Headers.Authorization = Basic();
+
+        using var response = await requiredClient.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_target", await ReadErrorAsync(response));
+    }
+
+    [Fact]
+    public async Task RequireResourceGrantType_OtherGrantWithoutResource_Succeeds()
+    {
+        using var required = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+                services.Configure<ResourceIndicatorOptions>(options =>
+                    options.RequireResourceGrantTypes.Add("client_credentials")));
+        });
+        using var requiredClient = required.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+        {
+            Content = Form(
+                ("grant_type", "password"),
+                ("username", "alice"),
+                ("password", "password")),
+        };
+        request.Headers.Authorization = Basic();
+
+        using var response = await requiredClient.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RejectResourceGrantType_WithResource_ReturnsInvalidRequest()
+    {
+        using var rejecting = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+                services.Configure<ResourceIndicatorOptions>(options =>
+                    options.RejectResourceGrantTypes.Add("password")));
+        });
+        using var rejectingClient = rejecting.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+        {
+            Content = Form(
+                ("grant_type", "password"),
+                ("username", "alice"),
+                ("password", "password"),
+                ("resource", Resource)),
+        };
+        request.Headers.Authorization = Basic();
+
+        using var response = await rejectingClient.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_request", await ReadErrorAsync(response));
+    }
+
+    [Fact]
+    public async Task RejectResourceGrantType_WithEmptyResource_Succeeds()
+    {
+        using var rejecting = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+                services.Configure<ResourceIndicatorOptions>(options =>
+                    options.RejectResourceGrantTypes.Add("password")));
+        });
+        using var rejectingClient = rejecting.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+        {
+            Content = Form(
+                ("grant_type", "password"),
+                ("username", "alice"),
+                ("password", "password"),
+                ("resource", string.Empty)),
+        };
+        request.Headers.Authorization = Basic();
+
+        using var response = await rejectingClient.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task RejectResourceGrantType_TakesPrecedenceOverRequire()
+    {
+        using var rejecting = factory.WithWebHostBuilder(builder =>
+        {
+            builder.ConfigureServices(services =>
+                services.Configure<ResourceIndicatorOptions>(options =>
+                {
+                    options.RequireResourceGrantTypes.Add("password");
+                    options.RejectResourceGrantTypes.Add("password");
+                }));
+        });
+        using var rejectingClient = rejecting.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/oauth/token")
+        {
+            Content = Form(
+                ("grant_type", "password"),
+                ("username", "alice"),
+                ("password", "password"),
+                ("resource", Resource)),
+        };
+        request.Headers.Authorization = Basic();
+
+        using var response = await rejectingClient.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_request", await ReadErrorAsync(response));
     }
 
     [Fact]
@@ -271,6 +462,8 @@ public sealed class ResourceIndicatorTests(WebApplicationFactory<Program> factor
             ["client_id"] = ClientId,
             ["redirect_uri"] = RedirectUri,
             ["resource"] = Resource,
+            ["code_challenge"] = PkceTestData.Challenge,
+            ["code_challenge_method"] = PkceTestData.Method,
         });
 
         using var response = await client.GetAsync(url);
@@ -278,6 +471,7 @@ public sealed class ResourceIndicatorTests(WebApplicationFactory<Program> factor
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = await response.Content.ReadAsStringAsync();
         Assert.Contains($"name=\"resource\" value=\"{Resource}\"", html);
+        Assert.Contains($"name=\"code_challenge\" value=\"{PkceTestData.Challenge}\"", html);
     }
 
     [Fact]
@@ -290,6 +484,8 @@ public sealed class ResourceIndicatorTests(WebApplicationFactory<Program> factor
             ["redirect_uri"] = RedirectUri,
             ["state"] = "state-1",
             ["resource"] = "/relative",
+            ["code_challenge"] = PkceTestData.Challenge,
+            ["code_challenge_method"] = PkceTestData.Method,
         });
 
         using var response = await client.GetAsync(url);
@@ -309,6 +505,7 @@ public sealed class ResourceIndicatorTests(WebApplicationFactory<Program> factor
             ("grant_type", "authorization_code"),
             ("code", code),
             ("redirect_uri", RedirectUri),
+            ("code_verifier", PkceTestData.Verifier),
             ("resource", Resource));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -329,7 +526,8 @@ public sealed class ResourceIndicatorTests(WebApplicationFactory<Program> factor
         using var response = await PostTokenAsync(
             ("grant_type", "authorization_code"),
             ("code", code),
-            ("redirect_uri", RedirectUri));
+            ("redirect_uri", RedirectUri),
+            ("code_verifier", PkceTestData.Verifier));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var accessToken = await ReadAccessTokenAsync(response);
@@ -350,6 +548,7 @@ public sealed class ResourceIndicatorTests(WebApplicationFactory<Program> factor
             ("grant_type", "authorization_code"),
             ("code", code),
             ("redirect_uri", RedirectUri),
+            ("code_verifier", PkceTestData.Verifier),
             ("resource", "https://other.example.com/"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -366,6 +565,8 @@ public sealed class ResourceIndicatorTests(WebApplicationFactory<Program> factor
                 ("redirect_uri", RedirectUri),
                 ("state", "state-1"),
                 ("resource", resource),
+                ("code_challenge", PkceTestData.Challenge),
+                ("code_challenge_method", PkceTestData.Method),
                 ("username", "alice"),
                 ("password", "password")));
 
