@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/OAuth.Endpoints/OAuth.Endpoints.csproj" />
     <ProjectReference Include="../../src/OAuth.Endpoints.OpenApi/OAuth.Endpoints.OpenApi.csproj" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
   </ItemGroup>
