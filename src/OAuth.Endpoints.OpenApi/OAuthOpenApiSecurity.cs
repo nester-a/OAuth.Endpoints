@@ -1,5 +1,6 @@
 using Microsoft.OpenApi;
 using OAuth.Endpoints.Authentication;
+using OAuth.Endpoints.OpenApi.Resources;
 
 namespace OAuth.Endpoints.OpenApi;
 
@@ -8,10 +9,6 @@ namespace OAuth.Endpoints.OpenApi;
 /// </summary>
 internal static class OAuthOpenApiSecurity
 {
-    private const string Description =
-        "OAuth 2.0 client authentication with HTTP Basic (RFC 6749, Section 2.3.1). " +
-        "The client_id and client_secret are form-urlencoded and sent in the Authorization header.";
-
     /// <summary>
     /// Adds the <c>OAuthBasic</c> security scheme to the document when it is not already
     /// registered.
@@ -30,7 +27,7 @@ internal static class OAuthOpenApiSecurity
         {
             Type = SecuritySchemeType.Http,
             Scheme = "basic",
-            Description = Description,
+            Description = OpenApiStrings.OAuthBasicSecuritySchemeDescription,
         };
     }
 }

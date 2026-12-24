@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.OpenApi;
 using OAuth.Endpoints.Authentication;
+using OAuth.Endpoints.OpenApi.Resources;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace OAuth.Endpoints.OpenApi;
@@ -47,37 +48,39 @@ public sealed class OAuthOperationFilter : IOperationFilter
     private static void DescribeToken(OpenApiOperation operation, OperationFilterContext context)
     {
         operation.OperationId = OAuthEndpointMetadata.Token;
-        operation.Summary = "Token endpoint (RFC 6749, Section 3.2).";
+        operation.Summary = OpenApiStrings.TokenSummary;
 
         operation.RequestBody = OAuthOpenApiSchemas.FormBody(
             new Dictionary<string, IOpenApiSchema>
             {
                 ["grant_type"] = OAuthOpenApiSchemas.Enum(
-                    "The authorization grant type.",
+                    OpenApiStrings.GrantTypeDescription,
                     "client_credentials",
                     "password",
                     "refresh_token",
                     "authorization_code"),
                 ["username"] = OAuthOpenApiSchemas.String(
-                    "The resource owner username (password grant)."),
+                    OpenApiStrings.UsernamePasswordGrantDescription),
                 ["password"] = OAuthOpenApiSchemas.String(
-                    "The resource owner password (password grant)."),
+                    OpenApiStrings.PasswordDescription),
                 ["refresh_token"] = OAuthOpenApiSchemas.String(
-                    "The refresh token (refresh_token grant)."),
+                    OpenApiStrings.RefreshTokenDescription),
                 ["code"] = OAuthOpenApiSchemas.String(
-                    "The authorization code (authorization_code grant)."),
+                    OpenApiStrings.CodeDescription),
                 ["redirect_uri"] = OAuthOpenApiSchemas.String(
-                    "The redirect URI of the authorization request (authorization_code grant)."),
+                    OpenApiStrings.RedirectUriTokenDescription),
                 ["resource"] = OAuthOpenApiSchemas.String(
-                    "The target resource for which the token is requested (RFC 8707)."),
+                    OpenApiStrings.ResourceTokenDescription),
                 ["scope"] = OAuthOpenApiSchemas.String(
-                    "The requested scope, when scopes are supported."),
+                    OpenApiStrings.ScopeRequestDescription),
             },
             ["grant_type"],
-            "A token request encoded as application/x-www-form-urlencoded.");
+            OpenApiStrings.TokenRequestBodyDescription);
 
-        JsonResponse(operation, "200", OAuthOpenApiSchemas.TokenResponse, "The requested token was issued.");
-        JsonResponse(operation, "400", OAuthOpenApiSchemas.OAuthError, "The token request was rejected.");
+        JsonResponse(operation, "200", OAuthOpenApiSchemas.CreateTokenResponse(),
+            OpenApiStrings.TokenIssuedResponseDescription);
+        JsonResponse(operation, "400", OAuthOpenApiSchemas.CreateOAuthError(),
+            OpenApiStrings.TokenRejectedResponseDescription);
         Unauthorized(operation);
         Security(operation, context);
     }
@@ -85,73 +88,74 @@ public sealed class OAuthOperationFilter : IOperationFilter
     private static void DescribeAuthorizeGet(OpenApiOperation operation)
     {
         operation.OperationId = OAuthEndpointMetadata.AuthorizeGet;
-        operation.Summary = "Authorization endpoint (RFC 6749, Section 3.1) — renders the login page.";
+        operation.Summary = OpenApiStrings.AuthorizeGetSummary;
 
         operation.Parameters =
         [
-            QueryParameter("response_type", "The authorization response type; the value is code.", required: true),
-            QueryParameter("client_id", "The client identifier.", required: true),
-            QueryParameter("redirect_uri", "The registered redirect URI the authorization code is sent to.", required: true),
-            QueryParameter("state", "An opaque value echoed back to the client."),
-            QueryParameter("code_challenge", "The PKCE code challenge (RFC 7636), when PKCE is enabled."),
-            QueryParameter("code_challenge_method", "The PKCE code challenge method, when PKCE is enabled."),
-            QueryParameter("resource", "The requested resource (RFC 8707), when resource indicators are enabled."),
-            QueryParameter("error", "The OAuth error code, on redirects caused by a rejected request."),
-            QueryParameter("error_description", "A human-readable error description, on error redirects."),
+            QueryParameter("response_type", OpenApiStrings.ResponseTypeDescription, required: true),
+            QueryParameter("client_id", OpenApiStrings.ClientIdDescription, required: true),
+            QueryParameter("redirect_uri", OpenApiStrings.RedirectUriAuthorizeDescription, required: true),
+            QueryParameter("state", OpenApiStrings.StateDescription),
+            QueryParameter("code_challenge", OpenApiStrings.CodeChallengeDescription),
+            QueryParameter("code_challenge_method", OpenApiStrings.CodeChallengeMethodDescription),
+            QueryParameter("resource", OpenApiStrings.RequestedResourceDescription),
+            QueryParameter("error", OpenApiStrings.ErrorQueryDescription),
+            QueryParameter("error_description", OpenApiStrings.ErrorDescriptionQueryDescription),
         ];
 
-        HtmlResponse(operation, "200", "The login page.");
+        HtmlResponse(operation, "200", OpenApiStrings.LoginPageResponseDescription);
         RedirectResponse(operation);
-        HtmlResponse(operation, "400", "The authorization request is invalid and no redirect is possible.");
+        HtmlResponse(operation, "400", OpenApiStrings.InvalidAuthorizationResponseDescription);
     }
 
     private static void DescribeAuthorizePost(OpenApiOperation operation)
     {
         operation.OperationId = OAuthEndpointMetadata.AuthorizePost;
-        operation.Summary = "Authorization endpoint (RFC 6749, Section 3.1) — submits the login form.";
+        operation.Summary = OpenApiStrings.AuthorizePostSummary;
 
         operation.RequestBody = OAuthOpenApiSchemas.FormBody(
             new Dictionary<string, IOpenApiSchema>
             {
-                ["client_id"] = OAuthOpenApiSchemas.String("The client identifier."),
-                ["redirect_uri"] = OAuthOpenApiSchemas.String("The registered redirect URI."),
-                ["response_type"] = OAuthOpenApiSchemas.String("The authorization response type; the value is code."),
-                ["username"] = OAuthOpenApiSchemas.String("The resource owner username."),
-                ["password"] = OAuthOpenApiSchemas.String("The resource owner password."),
-                ["state"] = OAuthOpenApiSchemas.String("An opaque value echoed back to the client."),
-                ["cancel"] = OAuthOpenApiSchemas.String("Present when the user denies the authorization request."),
-                ["code_challenge"] = OAuthOpenApiSchemas.String("The PKCE code challenge (RFC 7636), when PKCE is enabled."),
-                ["code_challenge_method"] = OAuthOpenApiSchemas.String("The PKCE code challenge method, when PKCE is enabled."),
-                ["resource"] = OAuthOpenApiSchemas.String("The requested resource (RFC 8707), when resource indicators are enabled."),
+                ["client_id"] = OAuthOpenApiSchemas.String(OpenApiStrings.ClientIdDescription),
+                ["redirect_uri"] = OAuthOpenApiSchemas.String(OpenApiStrings.RedirectUriDescription),
+                ["response_type"] = OAuthOpenApiSchemas.String(OpenApiStrings.ResponseTypeDescription),
+                ["username"] = OAuthOpenApiSchemas.String(OpenApiStrings.UsernameDescription),
+                ["password"] = OAuthOpenApiSchemas.String(OpenApiStrings.PasswordFormDescription),
+                ["state"] = OAuthOpenApiSchemas.String(OpenApiStrings.StateDescription),
+                ["cancel"] = OAuthOpenApiSchemas.String(OpenApiStrings.CancelDescription),
+                ["code_challenge"] = OAuthOpenApiSchemas.String(OpenApiStrings.CodeChallengeDescription),
+                ["code_challenge_method"] = OAuthOpenApiSchemas.String(OpenApiStrings.CodeChallengeMethodDescription),
+                ["resource"] = OAuthOpenApiSchemas.String(OpenApiStrings.RequestedResourceDescription),
             },
             ["client_id", "redirect_uri", "response_type", "username", "password"],
-            "The login form encoded as application/x-www-form-urlencoded.");
+            OpenApiStrings.AuthorizePostRequestBodyDescription);
 
-        HtmlResponse(operation, "200", "The login page, re-rendered when the credentials are invalid.");
+        HtmlResponse(operation, "200", OpenApiStrings.LoginPageInvalidCredentialsResponseDescription);
         RedirectResponse(operation);
-        HtmlResponse(operation, "400", "The authorization request is invalid and no redirect is possible.");
+        HtmlResponse(operation, "400", OpenApiStrings.InvalidAuthorizationResponseDescription);
     }
 
     private static void DescribeIntrospect(OpenApiOperation operation, OperationFilterContext context)
     {
         operation.OperationId = OAuthEndpointMetadata.Introspect;
-        operation.Summary = "Token introspection endpoint (RFC 7662).";
+        operation.Summary = OpenApiStrings.IntrospectSummary;
 
         operation.RequestBody = OAuthOpenApiSchemas.FormBody(
             new Dictionary<string, IOpenApiSchema>
             {
-                ["token"] = OAuthOpenApiSchemas.String("The token to introspect."),
+                ["token"] = OAuthOpenApiSchemas.String(OpenApiStrings.TokenIntrospectDescription),
                 ["token_type_hint"] = OAuthOpenApiSchemas.Enum(
-                    "A hint about the token type.",
+                    OpenApiStrings.TokenTypeHintDescription,
                     "access_token",
                     "refresh_token"),
             },
             ["token"],
-            "An introspection request encoded as application/x-www-form-urlencoded.");
+            OpenApiStrings.IntrospectRequestBodyDescription);
 
-        JsonResponse(operation, "200", OAuthOpenApiSchemas.IntrospectionResponse,
-            "The token state. Inactive or unknown tokens return {\"active\": false}.");
-        JsonResponse(operation, "400", OAuthOpenApiSchemas.OAuthError, "The introspection request was rejected.");
+        JsonResponse(operation, "200", OAuthOpenApiSchemas.CreateIntrospectionResponse(),
+            OpenApiStrings.IntrospectSuccessResponseDescription);
+        JsonResponse(operation, "400", OAuthOpenApiSchemas.CreateOAuthError(),
+            OpenApiStrings.IntrospectRejectedResponseDescription);
         Unauthorized(operation);
         Security(operation, context);
     }
@@ -159,26 +163,27 @@ public sealed class OAuthOperationFilter : IOperationFilter
     private static void DescribeRevoke(OpenApiOperation operation, OperationFilterContext context)
     {
         operation.OperationId = OAuthEndpointMetadata.Revoke;
-        operation.Summary = "Token revocation endpoint (RFC 7009).";
+        operation.Summary = OpenApiStrings.RevokeSummary;
 
         operation.RequestBody = OAuthOpenApiSchemas.FormBody(
             new Dictionary<string, IOpenApiSchema>
             {
-                ["token"] = OAuthOpenApiSchemas.String("The token to revoke."),
+                ["token"] = OAuthOpenApiSchemas.String(OpenApiStrings.TokenRevokeDescription),
                 ["token_type_hint"] = OAuthOpenApiSchemas.Enum(
-                    "A hint about the token type.",
+                    OpenApiStrings.TokenTypeHintDescription,
                     "access_token",
                     "refresh_token"),
             },
             ["token"],
-            "A revocation request encoded as application/x-www-form-urlencoded.");
+            OpenApiStrings.RevokeRequestBodyDescription);
 
         operation.Responses ??= new OpenApiResponses();
         operation.Responses["200"] = new OpenApiResponse
         {
-            Description = "The token was revoked, or was already invalid. The response body is empty.",
+            Description = OpenApiStrings.RevokeSuccessResponseDescription,
         };
-        JsonResponse(operation, "400", OAuthOpenApiSchemas.OAuthError, "The revocation request was rejected.");
+        JsonResponse(operation, "400", OAuthOpenApiSchemas.CreateOAuthError(),
+            OpenApiStrings.RevokeRejectedResponseDescription);
         Unauthorized(operation);
         Security(operation, context);
     }
@@ -186,10 +191,10 @@ public sealed class OAuthOperationFilter : IOperationFilter
     private static void DescribeMetadata(OpenApiOperation operation)
     {
         operation.OperationId = OAuthEndpointMetadata.Metadata;
-        operation.Summary = "Authorization server metadata (RFC 8414).";
+        operation.Summary = OpenApiStrings.MetadataSummary;
 
-        JsonResponse(operation, "200", OAuthOpenApiSchemas.MetadataResponse,
-            "The authorization server metadata document.");
+        JsonResponse(operation, "200", OAuthOpenApiSchemas.CreateMetadataResponse(),
+            OpenApiStrings.MetadataResponseDescription);
     }
 
     private static OpenApiParameter QueryParameter(string name, string description, bool required = false)
@@ -239,13 +244,12 @@ public sealed class OAuthOperationFilter : IOperationFilter
         operation.Responses ??= new OpenApiResponses();
         operation.Responses["302"] = new OpenApiResponse
         {
-            Description = "Redirect to the registered redirect URI with code, state, and iss " +
-                "(or error parameters on a rejected request).",
+            Description = OpenApiStrings.RedirectResponseDescription,
             Headers = new Dictionary<string, IOpenApiHeader>
             {
                 ["Location"] = new OpenApiHeader
                 {
-                    Description = "The redirect URI.",
+                    Description = OpenApiStrings.LocationHeaderDescription,
                     Schema = new OpenApiSchema { Type = JsonSchemaType.String },
                 },
             },
@@ -254,8 +258,8 @@ public sealed class OAuthOperationFilter : IOperationFilter
 
     private static void Unauthorized(OpenApiOperation operation)
     {
-        JsonResponse(operation, "401", OAuthOpenApiSchemas.OAuthError,
-            "Client authentication failed (invalid_client).");
+        JsonResponse(operation, "401", OAuthOpenApiSchemas.CreateOAuthError(),
+            OpenApiStrings.ClientAuthenticationFailedResponseDescription);
         operation.Responses ??= new OpenApiResponses();
         var response = (OpenApiResponse)operation.Responses["401"];
         response.Headers = new Dictionary<string, IOpenApiHeader>

@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="TokenSummary" xml:space="preserve">
+    <value>Token endpoint (RFC 6749, Section 3.2).</value>
+  </data>
+  <data name="AuthorizeGetSummary" xml:space="preserve">
+    <value>Authorization endpoint (RFC 6749, Section 3.1) — renders the login page.</value>
+  </data>
+  <data name="AuthorizePostSummary" xml:space="preserve">
+    <value>Authorization endpoint (RFC 6749, Section 3.1) — submits the login form.</value>
+  </data>
+  <data name="IntrospectSummary" xml:space="preserve">
+    <value>Token introspection endpoint (RFC 7662).</value>
+  </data>
+  <data name="RevokeSummary" xml:space="preserve">
+    <value>Token revocation endpoint (RFC 7009).</value>
+  </data>
+  <data name="MetadataSummary" xml:space="preserve">
+    <value>Authorization server metadata (RFC 8414).</value>
+  </data>
+  <data name="GrantTypeDescription" xml:space="preserve">
+    <value>The authorization grant type.</value>
+  </data>
+  <data name="UsernamePasswordGrantDescription" xml:space="preserve">
+    <value>The resource owner username (password grant).</value>
+  </data>
+  <data name="PasswordDescription" xml:space="preserve">
+    <value>The resource owner password (password grant).</value>
+  </data>
+  <data name="RefreshTokenDescription" xml:space="preserve">
+    <value>The refresh token (refresh_token grant).</value>
+  </data>
+  <data name="CodeDescription" xml:space="preserve">
+    <value>The authorization code (authorization_code grant).</value>
+  </data>
+  <data name="RedirectUriTokenDescription" xml:space="preserve">
+    <value>The redirect URI of the authorization request (authorization_code grant).</value>
+  </data>
+  <data name="ResourceTokenDescription" xml:space="preserve">
+    <value>The target resource for which the token is requested (RFC 8707).</value>
+  </data>
+  <data name="ScopeRequestDescription" xml:space="preserve">
+    <value>The requested scope, when scopes are supported.</value>
+  </data>
+  <data name="ResponseTypeDescription" xml:space="preserve">
+    <value>The authorization response type; the value is code.</value>
+  </data>
+  <data name="ClientIdDescription" xml:space="preserve">
+    <value>The client identifier.</value>
+  </data>
+  <data name="RedirectUriAuthorizeDescription" xml:space="preserve">
+    <value>The registered redirect URI the authorization code is sent to.</value>
+  </data>
+  <data name="StateDescription" xml:space="preserve">
+    <value>An opaque value echoed back to the client.</value>
+  </data>
+  <data name="CodeChallengeDescription" xml:space="preserve">
+    <value>The PKCE code challenge (RFC 7636), when PKCE is enabled.</value>
+  </data>
+  <data name="CodeChallengeMethodDescription" xml:space="preserve">
+    <value>The PKCE code challenge method, when PKCE is enabled.</value>
+  </data>
+  <data name="RequestedResourceDescription" xml:space="preserve">
+    <value>The requested resource (RFC 8707), when resource indicators are enabled.</value>
+  </data>
+  <data name="ErrorQueryDescription" xml:space="preserve">
+    <value>The OAuth error code, on redirects caused by a rejected request.</value>
+  </data>
+  <data name="ErrorDescriptionQueryDescription" xml:space="preserve">
+    <value>A human-readable error description, on error redirects.</value>
+  </data>
+  <data name="UsernameDescription" xml:space="preserve">
+    <value>The resource owner username.</value>
+  </data>
+  <data name="PasswordFormDescription" xml:space="preserve">
+    <value>The resource owner password.</value>
+  </data>
+  <data name="RedirectUriDescription" xml:space="preserve">
+    <value>The registered redirect URI.</value>
+  </data>
+  <data name="CancelDescription" xml:space="preserve">
+    <value>Present when the user denies the authorization request.</value>
+  </data>
+  <data name="TokenIntrospectDescription" xml:space="preserve">
+    <value>The token to introspect.</value>
+  </data>
+  <data name="TokenTypeHintDescription" xml:space="preserve">
+    <value>A hint about the token type.</value>
+  </data>
+  <data name="TokenRevokeDescription" xml:space="preserve">
+    <value>The token to revoke.</value>
+  </data>
+  <data name="TokenRequestBodyDescription" xml:space="preserve">
+    <value>A token request encoded as application/x-www-form-urlencoded.</value>
+  </data>
+  <data name="AuthorizePostRequestBodyDescription" xml:space="preserve">
+    <value>The login form encoded as application/x-www-form-urlencoded.</value>
+  </data>
+  <data name="IntrospectRequestBodyDescription" xml:space="preserve">
+    <value>An introspection request encoded as application/x-www-form-urlencoded.</value>
+  </data>
+  <data name="RevokeRequestBodyDescription" xml:space="preserve">
+    <value>A revocation request encoded as application/x-www-form-urlencoded.</value>
+  </data>
+  <data name="TokenIssuedResponseDescription" xml:space="preserve">
+    <value>The requested token was issued.</value>
+  </data>
+  <data name="TokenRejectedResponseDescription" xml:space="preserve">
+    <value>The token request was rejected.</value>
+  </data>
+  <data name="LoginPageResponseDescription" xml:space="preserve">
+    <value>The login page.</value>
+  </data>
+  <data name="InvalidAuthorizationResponseDescription" xml:space="preserve">
+    <value>The authorization request is invalid and no redirect is possible.</value>
+  </data>
+  <data name="LoginPageInvalidCredentialsResponseDescription" xml:space="preserve">
+    <value>The login page, re-rendered when the credentials are invalid.</value>
+  </data>
+  <data name="IntrospectSuccessResponseDescription" xml:space="preserve">
+    <value>The token state. Inactive or unknown tokens return {"active": false}.</value>
+  </data>
+  <data name="IntrospectRejectedResponseDescription" xml:space="preserve">
+    <value>The introspection request was rejected.</value>
+  </data>
+  <data name="RevokeSuccessResponseDescription" xml:space="preserve">
+    <value>The token was revoked, or was already invalid. The response body is empty.</value>
+  </data>
+  <data name="RevokeRejectedResponseDescription" xml:space="preserve">
+    <value>The revocation request was rejected.</value>
+  </data>
+  <data name="MetadataResponseDescription" xml:space="preserve">
+    <value>The authorization server metadata document.</value>
+  </data>
+  <data name="RedirectResponseDescription" xml:space="preserve">
+    <value>Redirect to the registered redirect URI with code, state, and iss (or error parameters on a rejected request).</value>
+  </data>
+  <data name="LocationHeaderDescription" xml:space="preserve">
+    <value>The redirect URI.</value>
+  </data>
+  <data name="ClientAuthenticationFailedResponseDescription" xml:space="preserve">
+    <value>Client authentication failed (invalid_client).</value>
+  </data>
+  <data name="AccessTokenDescription" xml:space="preserve">
+    <value>The access token issued by the authorization server.</value>
+  </data>
+  <data name="TokenTypeIssuedDescription" xml:space="preserve">
+    <value>The type of the token issued; the value is case-insensitive.</value>
+  </data>
+  <data name="ExpiresInDescription" xml:space="preserve">
+    <value>The lifetime in seconds of the access token.</value>
+  </data>
+  <data name="RefreshTokenSchemaDescription" xml:space="preserve">
+    <value>The refresh token, issued when the grant produces one.</value>
+  </data>
+  <data name="ScopeTokenSchemaDescription" xml:space="preserve">
+    <value>The scope of the access token, when scopes are supported.</value>
+  </data>
+  <data name="ErrorCodeDescription" xml:space="preserve">
+    <value>The OAuth error code, for example invalid_client, invalid_grant, invalid_request, invalid_target, unauthorized_client, unsupported_grant_type.</value>
+  </data>
+  <data name="ErrorDescriptionSchemaDescription" xml:space="preserve">
+    <value>A human-readable description of the error.</value>
+  </data>
+  <data name="ErrorUriDescription" xml:space="preserve">
+    <value>A URI identifying a web page with information about the error.</value>
+  </data>
+  <data name="ActiveDescription" xml:space="preserve">
+    <value>Whether the presented token is currently active.</value>
+  </data>
+  <data name="ScopeIntrospectionDescription" xml:space="preserve">
+    <value>The scopes associated with the token.</value>
+  </data>
+  <data name="ClientIdSchemaDescription" xml:space="preserve">
+    <value>The identifier of the client to which the token was issued.</value>
+  </data>
+  <data name="UsernameSchemaDescription" xml:space="preserve">
+    <value>The resource owner the token was issued to.</value>
+  </data>
+  <data name="TokenTypeIntrospectionDescription" xml:space="preserve">
+    <value>The type of the presented token.</value>
+  </data>
+  <data name="ExpDescription" xml:space="preserve">
+    <value>The expiration timestamp (seconds since epoch).</value>
+  </data>
+  <data name="IatDescription" xml:space="preserve">
+    <value>The issued-at timestamp (seconds since epoch).</value>
+  </data>
+  <data name="NbfDescription" xml:space="preserve">
+    <value>The not-before timestamp (seconds since epoch).</value>
+  </data>
+  <data name="SubDescription" xml:space="preserve">
+    <value>The subject of the token.</value>
+  </data>
+  <data name="AudDescription" xml:space="preserve">
+    <value>The intended audience of the token.</value>
+  </data>
+  <data name="IssDescription" xml:space="preserve">
+    <value>The issuer of the token.</value>
+  </data>
+  <data name="JtiDescription" xml:space="preserve">
+    <value>The unique identifier of the token.</value>
+  </data>
+  <data name="IssuerDescription" xml:space="preserve">
+    <value>The authorization server issuer identifier.</value>
+  </data>
+  <data name="AuthorizationEndpointDescription" xml:space="preserve">
+    <value>The authorization endpoint URL.</value>
+  </data>
+  <data name="TokenEndpointDescription" xml:space="preserve">
+    <value>The token endpoint URL.</value>
+  </data>
+  <data name="IntrospectionEndpointDescription" xml:space="preserve">
+    <value>The introspection endpoint URL, when mapped.</value>
+  </data>
+  <data name="RevocationEndpointDescription" xml:space="preserve">
+    <value>The revocation endpoint URL, when mapped.</value>
+  </data>
+  <data name="GrantTypesSupportedDescription" xml:space="preserve">
+    <value>The supported grant types.</value>
+  </data>
+  <data name="ResponseTypesSupportedDescription" xml:space="preserve">
+    <value>The supported authorization response types.</value>
+  </data>
+  <data name="TokenEndpointAuthMethodsSupportedDescription" xml:space="preserve">
+    <value>The supported token endpoint authentication methods.</value>
+  </data>
+  <data name="CodeChallengeMethodsSupportedDescription" xml:space="preserve">
+    <value>The supported PKCE code challenge methods.</value>
+  </data>
+  <data name="AuthorizationResponseIssSupportedDescription" xml:space="preserve">
+    <value>Whether the iss authorization response parameter (RFC 9207) is supported.</value>
+  </data>
+  <data name="OAuthTagDescription" xml:space="preserve">
+    <value>OAuth 2.0 authorization server endpoints.</value>
+  </data>
+  <data name="OAuthBasicSecuritySchemeDescription" xml:space="preserve">
+    <value>OAuth 2.0 client authentication with HTTP Basic (RFC 6749, Section 2.3.1). The client_id and client_secret are form-urlencoded and sent in the Authorization header.</value>
+  </data>
+</root>

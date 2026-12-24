@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Net.Http;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.OpenApi;
@@ -78,6 +80,75 @@ public sealed class SwaggerDocumentTests
                     .SelectMany(path => path.Operations.Values)
                     .SelectMany(operation => operation.Tags!),
                 usedTag => string.Equals(usedTag.Name, tag.Name, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void Document_DescriptionsAreLocalized()
+    {
+        using var factory = CreateFactory();
+        var provider = factory.Services.GetRequiredService<ISwaggerProvider>();
+        var originalCulture = CultureInfo.CurrentUICulture;
+
+        try
+        {
+            CultureInfo.CurrentUICulture = new CultureInfo("en");
+            var english = provider.GetSwagger("v1");
+            Assert.Equal("Token endpoint (RFC 6749, Section 3.2).",
+                english.Paths["/oauth/token"]!.Operations[HttpMethod.Post]!.Summary);
+
+            CultureInfo.CurrentUICulture = new CultureInfo("ru");
+            var russian = provider.GetSwagger("v1");
+            var token = russian.Paths["/oauth/token"]!.Operations[HttpMethod.Post]!;
+            Assert.Equal("Конечная точка выдачи токена (RFC 6749, раздел 3.2).", token.Summary);
+            Assert.Equal("Запрос токена в формате application/x-www-form-urlencoded.", token.RequestBody!.Description);
+            Assert.Equal("Запрошенный токен выдан.", token.Responses["200"].Description);
+            var tokenSchema = token.Responses["200"].Content!["application/json"].Schema!;
+            Assert.Equal("Access token, выданный сервером авторизации.",
+                tokenSchema.Properties!["access_token"].Description);
+            Assert.Equal("Конечные точки сервера авторизации OAuth 2.0.",
+                Assert.Single(russian.Tags!, tag => tag.Name == OAuthEndpointMetadata.Tag).Description);
+            Assert.Equal(
+                "Аутентификация клиента OAuth 2.0 с помощью HTTP Basic (RFC 6749, раздел 2.3.1). " +
+                "client_id и client_secret кодируются как application/x-www-form-urlencoded и передаются " +
+                "в заголовке Authorization.",
+                russian.Components.SecuritySchemes[OAuthBasicAuthentication.SchemeName].Description);
+
+            CultureInfo.CurrentUICulture = new CultureInfo("en");
+            var englishAgain = provider.GetSwagger("v1");
+            var englishToken = englishAgain.Paths["/oauth/token"]!.Operations[HttpMethod.Post]!;
+            Assert.Equal("Token endpoint (RFC 6749, Section 3.2).", englishToken.Summary);
+            Assert.Equal("The access token issued by the authorization server.",
+                englishToken.Responses["200"].Content!["application/json"].Schema!.Properties!["access_token"].Description);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = originalCulture;
+        }
+    }
+
+    [Fact]
+    public async Task SwaggerJson_IsLocalizedFromAcceptLanguage()
+    {
+        using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/swagger/v1/swagger.json");
+        request.Headers.Add("Accept-Language", "ru");
+        using var response = await client.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+
+        using var stream = await response.Content.ReadAsStreamAsync();
+        using var document = JsonDocument.Parse(stream);
+        var root = document.RootElement;
+
+        Assert.Equal(
+            "Конечная точка выдачи токена (RFC 6749, раздел 3.2).",
+            root.GetProperty("paths").GetProperty("/oauth/token").GetProperty("post").GetProperty("summary").GetString());
+        Assert.Equal(
+            "Конечные точки сервера авторизации OAuth 2.0.",
+            root.GetProperty("tags").EnumerateArray()
+                .Single(tag => tag.GetProperty("name").GetString() == OAuthEndpointMetadata.Tag)
+                .GetProperty("description").GetString());
     }
 
     private static WebApplicationFactory<Program> CreateFactory()
