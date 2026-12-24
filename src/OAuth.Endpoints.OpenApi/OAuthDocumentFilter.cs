@@ -1,5 +1,6 @@
 using Microsoft.OpenApi;
 using OAuth.Endpoints.Authentication;
+using OAuth.Endpoints.OpenApi.Resources;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace OAuth.Endpoints.OpenApi;
@@ -35,14 +36,22 @@ public sealed class OAuthDocumentFilter : IDocumentFilter
             document.Tags.Remove(tag);
         }
 
-        if (usedTags.Contains(OAuthEndpointMetadata.Tag) &&
-            document.Tags.All(tag => !string.Equals(tag.Name, OAuthEndpointMetadata.Tag, StringComparison.Ordinal)))
+        if (usedTags.Contains(OAuthEndpointMetadata.Tag))
         {
-            document.Tags.Add(new OpenApiTag
+            var oauthTag = document.Tags.FirstOrDefault(tag =>
+                string.Equals(tag.Name, OAuthEndpointMetadata.Tag, StringComparison.Ordinal));
+            if (oauthTag is null)
             {
-                Name = OAuthEndpointMetadata.Tag,
-                Description = "OAuth 2.0 authorization server endpoints.",
-            });
+                document.Tags.Add(new OpenApiTag
+                {
+                    Name = OAuthEndpointMetadata.Tag,
+                    Description = OpenApiStrings.OAuthTagDescription,
+                });
+            }
+            else if (string.IsNullOrEmpty(oauthTag.Description))
+            {
+                oauthTag.Description = OpenApiStrings.OAuthTagDescription;
+            }
         }
     }
 }

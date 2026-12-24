@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to publish (for example v2.0.0)'
+        description: 'Release tag to publish (for example v2.0.0 or openapi-v2.2.1)'
         required: true
         type: string
 
@@ -34,22 +34,45 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Verify release tag matches package versions
+      - name: Determine target packages and verify release tag
+        id: target
         shell: bash
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           set -euo pipefail
-          tag="${RELEASE_TAG#v}"
-          for project in \
-            src/OAuth.Endpoints/OAuth.Endpoints.csproj \
-            src/OAuth.Endpoints.OpenApi/OAuth.Endpoints.OpenApi.csproj; do
+          if [ -z "$RELEASE_TAG" ]; then
+            echo "A release tag is required." >&2
+            exit 1
+          fi
+
+          if [[ "$RELEASE_TAG" == openapi-v* ]]; then
+            package="openapi"
+            tag="${RELEASE_TAG#openapi-v}"
+            projects=(src/OAuth.Endpoints.OpenApi/OAuth.Endpoints.OpenApi.csproj)
+          else
+            package="both"
+            tag="${RELEASE_TAG#v}"
+            projects=(
+              src/OAuth.Endpoints/OAuth.Endpoints.csproj
+              src/OAuth.Endpoints.OpenApi/OAuth.Endpoints.OpenApi.csproj
+            )
+          fi
+
+          if [ -z "$tag" ]; then
+            echo "Release tag '$RELEASE_TAG' does not contain a version." >&2
+            exit 1
+          fi
+
+          for project in "${projects[@]}"; do
             version=$(dotnet msbuild "$project" -getProperty:Version -nologo)
             if [ "$tag" != "$version" ]; then
               echo "Release tag '$RELEASE_TAG' does not match package version '$version' of '$project'." >&2
               exit 1
             fi
           done
+
+          echo "package=$package" >> "$GITHUB_OUTPUT"
 
       - name: Restore
         run: dotnet restore OAuth.Endpoints.sln
@@ -62,11 +85,20 @@ jobs:
 
       - name: Pack
         shell: bash
+        env:
+          PACKAGE: ${{ steps.target.outputs.package }}
         run: |
           set -euo pipefail
-          for project in \
-            src/OAuth.Endpoints/OAuth.Endpoints.csproj \
-            src/OAuth.Endpoints.OpenApi/OAuth.Endpoints.OpenApi.csproj; do
+          if [ "$PACKAGE" = "openapi" ]; then
+            projects=(src/OAuth.Endpoints.OpenApi/OAuth.Endpoints.OpenApi.csproj)
+          else
+            projects=(
+              src/OAuth.Endpoints/OAuth.Endpoints.csproj
+              src/OAuth.Endpoints.OpenApi/OAuth.Endpoints.OpenApi.csproj
+            )
+          fi
+
+          for project in "${projects[@]}"; do
             dotnet pack "$project" -c Release --no-build -o artifacts
           done
 

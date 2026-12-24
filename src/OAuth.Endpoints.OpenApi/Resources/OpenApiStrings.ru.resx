@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="TokenSummary" xml:space="preserve">
+    <value>Конечная точка выдачи токена (RFC 6749, раздел 3.2).</value>
+  </data>
+  <data name="AuthorizeGetSummary" xml:space="preserve">
+    <value>Конечная точка авторизации (RFC 6749, раздел 3.1) — отображает страницу входа.</value>
+  </data>
+  <data name="AuthorizePostSummary" xml:space="preserve">
+    <value>Конечная точка авторизации (RFC 6749, раздел 3.1) — отправляет форму входа.</value>
+  </data>
+  <data name="IntrospectSummary" xml:space="preserve">
+    <value>Конечная точка интроспекции токена (RFC 7662).</value>
+  </data>
+  <data name="RevokeSummary" xml:space="preserve">
+    <value>Конечная точка отзыва токена (RFC 7009).</value>
+  </data>
+  <data name="MetadataSummary" xml:space="preserve">
+    <value>Метаданные сервера авторизации (RFC 8414).</value>
+  </data>
+  <data name="GrantTypeDescription" xml:space="preserve">
+    <value>Тип grant авторизации.</value>
+  </data>
+  <data name="UsernamePasswordGrantDescription" xml:space="preserve">
+    <value>Имя пользователя владельца ресурса (grant password).</value>
+  </data>
+  <data name="PasswordDescription" xml:space="preserve">
+    <value>Пароль владельца ресурса (grant password).</value>
+  </data>
+  <data name="RefreshTokenDescription" xml:space="preserve">
+    <value>Refresh token (grant refresh_token).</value>
+  </data>
+  <data name="CodeDescription" xml:space="preserve">
+    <value>Код авторизации (grant authorization_code).</value>
+  </data>
+  <data name="RedirectUriTokenDescription" xml:space="preserve">
+    <value>Redirect URI из запроса авторизации (grant authorization_code).</value>
+  </data>
+  <data name="ResourceTokenDescription" xml:space="preserve">
+    <value>Целевой ресурс, для которого запрашивается токен (RFC 8707).</value>
+  </data>
+  <data name="ScopeRequestDescription" xml:space="preserve">
+    <value>Запрашиваемая область действия, если области поддерживаются.</value>
+  </data>
+  <data name="ResponseTypeDescription" xml:space="preserve">
+    <value>Тип ответа авторизации; значение — code.</value>
+  </data>
+  <data name="ClientIdDescription" xml:space="preserve">
+    <value>Идентификатор клиента.</value>
+  </data>
+  <data name="RedirectUriAuthorizeDescription" xml:space="preserve">
+    <value>Зарегистрированный redirect URI, на который направляется код авторизации.</value>
+  </data>
+  <data name="StateDescription" xml:space="preserve">
+    <value>Непрозрачное значение, возвращаемое клиенту.</value>
+  </data>
+  <data name="CodeChallengeDescription" xml:space="preserve">
+    <value>PKCE code challenge (RFC 7636), если PKCE включён.</value>
+  </data>
+  <data name="CodeChallengeMethodDescription" xml:space="preserve">
+    <value>Метод PKCE code challenge, если PKCE включён.</value>
+  </data>
+  <data name="RequestedResourceDescription" xml:space="preserve">
+    <value>Запрашиваемый ресурс (RFC 8707), если resource indicators включены.</value>
+  </data>
+  <data name="ErrorQueryDescription" xml:space="preserve">
+    <value>Код ошибки OAuth при перенаправлении из-за отклонённого запроса.</value>
+  </data>
+  <data name="ErrorDescriptionQueryDescription" xml:space="preserve">
+    <value>Человекочитаемое описание ошибки при перенаправлении с ошибкой.</value>
+  </data>
+  <data name="UsernameDescription" xml:space="preserve">
+    <value>Имя пользователя владельца ресурса.</value>
+  </data>
+  <data name="PasswordFormDescription" xml:space="preserve">
+    <value>Пароль владельца ресурса.</value>
+  </data>
+  <data name="RedirectUriDescription" xml:space="preserve">
+    <value>Зарегистрированный redirect URI.</value>
+  </data>
+  <data name="CancelDescription" xml:space="preserve">
+    <value>Присутствует, когда пользователь отклоняет запрос авторизации.</value>
+  </data>
+  <data name="TokenIntrospectDescription" xml:space="preserve">
+    <value>Токен для интроспекции.</value>
+  </data>
+  <data name="TokenTypeHintDescription" xml:space="preserve">
+    <value>Подсказка о типе токена.</value>
+  </data>
+  <data name="TokenRevokeDescription" xml:space="preserve">
+    <value>Токен для отзыва.</value>
+  </data>
+  <data name="TokenRequestBodyDescription" xml:space="preserve">
+    <value>Запрос токена в формате application/x-www-form-urlencoded.</value>
+  </data>
+  <data name="AuthorizePostRequestBodyDescription" xml:space="preserve">
+    <value>Форма входа в формате application/x-www-form-urlencoded.</value>
+  </data>
+  <data name="IntrospectRequestBodyDescription" xml:space="preserve">
+    <value>Запрос интроспекции в формате application/x-www-form-urlencoded.</value>
+  </data>
+  <data name="RevokeRequestBodyDescription" xml:space="preserve">
+    <value>Запрос отзыва в формате application/x-www-form-urlencoded.</value>
+  </data>
+  <data name="TokenIssuedResponseDescription" xml:space="preserve">
+    <value>Запрошенный токен выдан.</value>
+  </data>
+  <data name="TokenRejectedResponseDescription" xml:space="preserve">
+    <value>Запрос токена отклонён.</value>
+  </data>
+  <data name="LoginPageResponseDescription" xml:space="preserve">
+    <value>Страница входа.</value>
+  </data>
+  <data name="InvalidAuthorizationResponseDescription" xml:space="preserve">
+    <value>Запрос авторизации некорректен, перенаправление невозможно.</value>
+  </data>
+  <data name="LoginPageInvalidCredentialsResponseDescription" xml:space="preserve">
+    <value>Страница входа, повторно отображается при неверных учётных данных.</value>
+  </data>
+  <data name="IntrospectSuccessResponseDescription" xml:space="preserve">
+    <value>Состояние токена. Для неактивных или неизвестных токенов возвращается {"active": false}.</value>
+  </data>
+  <data name="IntrospectRejectedResponseDescription" xml:space="preserve">
+    <value>Запрос интроспекции отклонён.</value>
+  </data>
+  <data name="RevokeSuccessResponseDescription" xml:space="preserve">
+    <value>Токен отозван или уже был недействителен. Тело ответа пустое.</value>
+  </data>
+  <data name="RevokeRejectedResponseDescription" xml:space="preserve">
+    <value>Запрос отзыва отклонён.</value>
+  </data>
+  <data name="MetadataResponseDescription" xml:space="preserve">
+    <value>Документ метаданных сервера авторизации.</value>
+  </data>
+  <data name="RedirectResponseDescription" xml:space="preserve">
+    <value>Перенаправление на зарегистрированный redirect URI с параметрами code, state и iss (или параметрами ошибки при отклонённом запросе).</value>
+  </data>
+  <data name="LocationHeaderDescription" xml:space="preserve">
+    <value>Redirect URI.</value>
+  </data>
+  <data name="ClientAuthenticationFailedResponseDescription" xml:space="preserve">
+    <value>Аутентификация клиента не выполнена (invalid_client).</value>
+  </data>
+  <data name="AccessTokenDescription" xml:space="preserve">
+    <value>Access token, выданный сервером авторизации.</value>
+  </data>
+  <data name="TokenTypeIssuedDescription" xml:space="preserve">
+    <value>Тип выданного токена; значение нечувствительно к регистру.</value>
+  </data>
+  <data name="ExpiresInDescription" xml:space="preserve">
+    <value>Время жизни access token в секундах.</value>
+  </data>
+  <data name="RefreshTokenSchemaDescription" xml:space="preserve">
+    <value>Refresh token, если он выдаётся для данного grant.</value>
+  </data>
+  <data name="ScopeTokenSchemaDescription" xml:space="preserve">
+    <value>Область действия access token, если области поддерживаются.</value>
+  </data>
+  <data name="ErrorCodeDescription" xml:space="preserve">
+    <value>Код ошибки OAuth, например invalid_client, invalid_grant, invalid_request, invalid_target, unauthorized_client, unsupported_grant_type.</value>
+  </data>
+  <data name="ErrorDescriptionSchemaDescription" xml:space="preserve">
+    <value>Человекочитаемое описание ошибки.</value>
+  </data>
+  <data name="ErrorUriDescription" xml:space="preserve">
+    <value>URI веб-страницы с информацией об ошибке.</value>
+  </data>
+  <data name="ActiveDescription" xml:space="preserve">
+    <value>Действителен ли представленный токен в настоящее время.</value>
+  </data>
+  <data name="ScopeIntrospectionDescription" xml:space="preserve">
+    <value>Области действия, связанные с токеном.</value>
+  </data>
+  <data name="ClientIdSchemaDescription" xml:space="preserve">
+    <value>Идентификатор клиента, которому был выдан токен.</value>
+  </data>
+  <data name="UsernameSchemaDescription" xml:space="preserve">
+    <value>Владелец ресурса, которому был выдан токен.</value>
+  </data>
+  <data name="TokenTypeIntrospectionDescription" xml:space="preserve">
+    <value>Тип представленного токена.</value>
+  </data>
+  <data name="ExpDescription" xml:space="preserve">
+    <value>Временная метка истечения срока действия (секунды с начала эпохи).</value>
+  </data>
+  <data name="IatDescription" xml:space="preserve">
+    <value>Временная метка выдачи (секунды с начала эпохи).</value>
+  </data>
+  <data name="NbfDescription" xml:space="preserve">
+    <value>Временная метка начала действия (секунды с начала эпохи).</value>
+  </data>
+  <data name="SubDescription" xml:space="preserve">
+    <value>Субъект токена.</value>
+  </data>
+  <data name="AudDescription" xml:space="preserve">
+    <value>Целевая аудитория токена.</value>
+  </data>
+  <data name="IssDescription" xml:space="preserve">
+    <value>Издатель токена.</value>
+  </data>
+  <data name="JtiDescription" xml:space="preserve">
+    <value>Уникальный идентификатор токена.</value>
+  </data>
+  <data name="IssuerDescription" xml:space="preserve">
+    <value>Идентификатор издателя сервера авторизации.</value>
+  </data>
+  <data name="AuthorizationEndpointDescription" xml:space="preserve">
+    <value>URL конечной точки авторизации.</value>
+  </data>
+  <data name="TokenEndpointDescription" xml:space="preserve">
+    <value>URL конечной точки выдачи токена.</value>
+  </data>
+  <data name="IntrospectionEndpointDescription" xml:space="preserve">
+    <value>URL конечной точки интроспекции, если она сопоставлена.</value>
+  </data>
+  <data name="RevocationEndpointDescription" xml:space="preserve">
+    <value>URL конечной точки отзыва, если она сопоставлена.</value>
+  </data>
+  <data name="GrantTypesSupportedDescription" xml:space="preserve">
+    <value>Поддерживаемые типы grant.</value>
+  </data>
+  <data name="ResponseTypesSupportedDescription" xml:space="preserve">
+    <value>Поддерживаемые типы ответа авторизации.</value>
+  </data>
+  <data name="TokenEndpointAuthMethodsSupportedDescription" xml:space="preserve">
+    <value>Поддерживаемые методы аутентификации на конечной точке выдачи токена.</value>
+  </data>
+  <data name="CodeChallengeMethodsSupportedDescription" xml:space="preserve">
+    <value>Поддерживаемые методы PKCE code challenge.</value>
+  </data>
+  <data name="AuthorizationResponseIssSupportedDescription" xml:space="preserve">
+    <value>Поддерживается ли параметр iss в ответе авторизации (RFC 9207).</value>
+  </data>
+  <data name="OAuthTagDescription" xml:space="preserve">
+    <value>Конечные точки сервера авторизации OAuth 2.0.</value>
+  </data>
+  <data name="OAuthBasicSecuritySchemeDescription" xml:space="preserve">
+    <value>Аутентификация клиента OAuth 2.0 с помощью HTTP Basic (RFC 6749, раздел 2.3.1). client_id и client_secret кодируются как application/x-www-form-urlencoded и передаются в заголовке Authorization.</value>
+  </data>
+</root>

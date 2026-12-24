@@ -9,7 +9,8 @@
 
   <PropertyGroup>
     <PackageId>OAuth.Endpoints.OpenApi</PackageId>
-    <Version>2.2.0</Version>
+    <Version>2.2.1</Version>
+    <NeutralLanguage>en</NeutralLanguage>
     <Title>OAuth.Endpoints.OpenApi</Title>
     <Description>Swashbuckle (OpenAPI) descriptions for the OAuth.Endpoints authorization server endpoints.</Description>
     <Authors>Aleksey N</Authors>

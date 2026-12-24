@@ -419,10 +419,12 @@ A custom `IAuthorizationCodeService` must enforce single use, expiry, and bindin
 
 ## Localization
 
-The login page and HTML error pages use embedded resources:
+The login page, HTML error pages, and OpenAPI descriptions use embedded resources:
 
-- `src/OAuth.Endpoints/Resources/UiStrings.resx` — neutral English;
-- `src/OAuth.Endpoints/Resources/UiStrings.ru.resx` — Russian.
+- `src/OAuth.Endpoints/Resources/UiStrings.resx` — neutral English (core endpoints);
+- `src/OAuth.Endpoints/Resources/UiStrings.ru.resx` — Russian (core endpoints);
+- `src/OAuth.Endpoints.OpenApi/Resources/OpenApiStrings.resx` — neutral English (Swashbuckle descriptions);
+- `src/OAuth.Endpoints.OpenApi/Resources/OpenApiStrings.ru.resx` — Russian (Swashbuckle descriptions).
 
 OAuth `error` codes are stable and never translated. `error_description` follows
 `CultureInfo.CurrentUICulture`, so it is localized in both token responses and
@@ -458,7 +460,13 @@ app.UseRequestLocalization(new RequestLocalizationOptions
 
 This enables `Accept-Language`, the `culture`/`ui-culture` query parameters, and
 the culture cookie. The library does not add its own middleware. To add another
-language, add `UiStrings.<culture>.resx` next to the existing resource files.
+language, add `UiStrings.<culture>.resx` and `OpenApiStrings.<culture>.resx` next to
+the existing resource files.
+
+OpenAPI operation summaries, parameter/body/schema descriptions, response descriptions,
+the `OAuth` tag, and the `OAuthBasic` security scheme are resolved when the Swagger
+document is generated. Call `UseRequestLocalization()` before `UseSwagger()` so the
+document follows the request culture (for example, `Accept-Language: ru`).
 
 ## OpenAPI / Swashbuckle
 
@@ -593,20 +601,23 @@ CI (`.github/workflows/ci.yml`) builds and tests every push to `main` and every 
 
 Publishing (`.github/workflows/publish.yml`) runs when a GitHub Release is published:
 
-1. Update `<Version>` in `src/OAuth.Endpoints/OAuth.Endpoints.csproj` and in
-   `src/OAuth.Endpoints.OpenApi/OAuth.Endpoints.OpenApi.csproj` — both must match the tag.
+1. Update `<Version>` in the project you want to publish:
+   - `src/OAuth.Endpoints/OAuth.Endpoints.csproj` for the core package;
+   - `src/OAuth.Endpoints.OpenApi/OAuth.Endpoints.OpenApi.csproj` for the OpenApi package.
+   When publishing both packages, their versions must match.
 2. Merge the change into `main` and wait for CI.
-3. Publish a GitHub Release with a tag matching the version, for example `v2.2.0`.
+3. Publish a GitHub Release with a tag matching the version:
+   - `v2.2.0` publishes both packages;
+   - `openapi-v2.2.1` publishes only `OAuth.Endpoints.OpenApi`.
 
-The workflow checks that the release tag matches both package versions, runs the tests,
-packs the library and the `OAuth.Endpoints.OpenApi` companion, and pushes the `.nupkg`
-and `.snupkg` files to nuget.org using NuGet Trusted Publishing (OIDC). It uses the
-`NUGET_USER` repository variable and the `nuget` GitHub environment; configure the
-matching policy on nuget.org.
+The workflow checks that the release tag matches the selected package version(s), runs
+the tests, packs the selected package(s), and pushes the `.nupkg` and `.snupkg` files to
+nuget.org using NuGet Trusted Publishing (OIDC). It uses the `NUGET_USER` repository
+variable and the `nuget` GitHub environment; configure the matching policy on nuget.org.
 
 To retry a failed or partial publish without recreating the release, run the workflow
 manually (Actions → Publish → Run workflow) and pass the release tag, for example
-`v2.0.0`. Existing packages are skipped with `--skip-duplicate`.
+`v2.0.0` or `openapi-v2.2.1`. Existing packages are skipped with `--skip-duplicate`.
 
 ## Current limitations
 
